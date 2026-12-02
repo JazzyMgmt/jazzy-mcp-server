@@ -1,0 +1,19 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.JazzyMgmt/jazzy-mcp-server",
+  "title": "Jazzy Management & PurrTrack Calculators",
+  "description": "Read-only legal/real-estate finance calculators & PurrTrack holistic feline nutrition/remedy tools.",
+  "version": "1.0.0",
+  "websiteUrl": "https://jazzymgmt.com",
+  "repository": {
+    "url": "https://github.com/JazzyMgmt/jazzy-mcp-server",
+    "source": "github",
+    "id": "1481413817"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://jazzy-mcp-server-uc.a.run.app/mcp"
+    }
+  ]
+}
