@@ -65,7 +65,7 @@ describe('End-to-End Stateless Streamable HTTP MCP Server (All 9 Tools)', () => 
   it('serves /healthz, discovery card, and rejects non-POST on /mcp with 405', async () => {
     const health = await fetch(`${baseUrl}/healthz`).then((r) => r.json() as Promise<any>);
     expect(health.status).toBe('ok');
-    expect(health.toolCount).toBe(9);
+    expect(health.toolCount).toBe(10);
     expect(health.mode).toBe('stateless-read-only');
 
     const card = await fetch(`${baseUrl}/.well-known/mcp/server-card.json`).then(
@@ -73,13 +73,14 @@ describe('End-to-End Stateless Streamable HTTP MCP Server (All 9 Tools)', () => 
     );
     expect(card.name).toBe('io.github.JazzyMgmt/jazzy-mcp-server');
     expect(card.brands.jazzyManagement.tools).toHaveLength(7);
-    expect(card.brands.purrTrack.tools).toHaveLength(2);
+    expect(card.brands.purrTrack.tools).toHaveLength(3);
+    expect(card.brands.purrTrack.petExpenseTrackerUrl).toBe('https://pet-expenses.mypurrtrack.com');
 
     const getMcp = await fetch(`${baseUrl}/mcp`, { method: 'GET' });
     expect(getMcp.status).toBe(405);
   });
 
-  it('completes MCP initialize and lists all 9 read-only tools', async () => {
+  it('completes MCP initialize and lists all 10 read-only tools', async () => {
     const init = await mcpRpc('initialize', {
       protocolVersion: '2025-03-26',
       capabilities: {},
@@ -89,7 +90,7 @@ describe('End-to-End Stateless Streamable HTTP MCP Server (All 9 Tools)', () => 
 
     const listed = await mcpRpc('tools/list', {}, 2);
     const tools: any[] = listed.result.tools;
-    expect(tools).toHaveLength(9);
+    expect(tools).toHaveLength(10);
 
     for (const tool of tools) {
       expect(tool.annotations?.readOnlyHint).toBe(true);
@@ -97,7 +98,7 @@ describe('End-to-End Stateless Streamable HTTP MCP Server (All 9 Tools)', () => 
     }
   });
 
-  it('executes all 9 MCP tools cleanly over Streamable HTTP', async () => {
+  it('executes all 10 MCP tools cleanly over Streamable HTTP', async () => {
     const calls: Array<{ name: string; arguments: Record<string, unknown>; assert: (data: any) => void }> = [
       {
         name: 'jazzy_billable_hour_leakage',
@@ -192,6 +193,29 @@ describe('End-to-End Stateless Streamable HTTP MCP Server (All 9 Tools)', () => 
           expect(d.vaultRemedies).toHaveLength(1);
           expect(d.vaultRemedies[0].urlId).toBe('slippery-elm-bark-powder');
           expect(d.felineSafetyAndToxicityWarnings.length).toBeGreaterThan(0);
+        },
+      },
+      {
+        name: 'purrtrack_pet_expense_calculator',
+        arguments: {
+          catCount: 2,
+          wetFoodMonthly: 120,
+          dryFoodMonthly: 30,
+          smartPantryStaplesMonthly: 20,
+          holisticSupplementsMonthly: 35,
+          litterMonthly: 40,
+          treatsMonthly: 15,
+          everydayCareAndSuppliesMonthly: 20,
+          monthlyBudgetCap: 300,
+        },
+        assert: (d) => {
+          expect(d.totals.monthlyHouseholdCost).toBe(280);
+          expect(d.totals.annualHouseholdCost).toBe(3360);
+          expect(d.totals.perCatMonthlyCost).toBe(140);
+          expect(d.budgetComparison.isWithinBudget).toBe(true);
+          expect(d.actionLinks.savePrivateLedgerAndExportPdf.url).toBe(
+            'https://pet-expenses.mypurrtrack.com',
+          );
         },
       },
     ];

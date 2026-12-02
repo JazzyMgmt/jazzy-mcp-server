@@ -21,6 +21,7 @@ Stateless, read-only **Streamable HTTP** Model Context Protocol (MCP) server bui
 
 ### Brand B — PurrTrack Holistic Feline
 - **Web App**: https://app.mypurrtrack.com ($0 7-day free trial → $4.99/mo or $39/yr)
+- **Free Pet Expense Tracker**: https://pet-expenses.mypurrtrack.com ([overview](https://www.mypurrtrack.com/pet-expense-tracker))
 - **Remedy Vault**: https://www.mypurrtrack.com/remedy-vault
 - **Amazon Storefront**: https://www.amazon.com/shop/acrazykittencaboodle
 - **Contact**: `team@mypurrtrack.com`
@@ -30,6 +31,7 @@ Stateless, read-only **Streamable HTTP** Model Context Protocol (MCP) server bui
 |---|---|---|
 | 8 | `purrtrack_multi_cat_calorie_calculator` | Multi-cat wet/dry daily calorie targets, fractional wet cans, Multi-Tap `+5 kcal` toppers, and exact PurrTrack dry-bag pantry density (`kcalPerLb`/`kcalPerOz`/`kcalPerCup`/`kcalPerGram`), bag levels (`Full` → `1/4`), low-stock alerts, and runway days. |
 | 9 | `purrtrack_remedy_vault_lookup` | Live cached paginated JSON search over `https://www.mypurrtrack.com/remedy-vault?format=json` using PurrTrack's 14 holistic symptom blueprints, renal-only baking soda guardrail, constipation/urinary disambiguation, and feline toxicity warnings. |
+| 10 | `purrtrack_pet_expense_calculator` | Multi-cat monthly, annual, weekly, daily, and per-cat budget calculator (wet/dry/raw food, Smart Pantry staples, holistic supplements, litter, treats, everyday care) with direct links to the free private browser ledger & PDF report at `https://pet-expenses.mypurrtrack.com`. |
 
 ---
 
@@ -67,7 +69,7 @@ curl -s -X POST http://127.0.0.1:8080/mcp \
 ## Automated Cloud Run Deploy & Official MCP Registry Publish
 
 On every push to `main`, `.github/workflows/deploy-and-publish.yml`:
-1. Runs typecheck, build, and all 9 tool tests.
+1. Runs typecheck, build, and all 10 tool tests.
 2. Applies `infra/artifact-registry-cleanup-policy.json` (1-day auto-delete), builds the slim Alpine image, deploys to Cloud Run (`us-central1`), and runs a live smoke test.
 3. Stamps the live `/mcp` URL into `server.json`, validates it, logs in via **GitHub OIDC** (`mcp-publisher login github-oidc`), and publishes `io.github.JazzyMgmt/jazzy-mcp-server` to the Official MCP Registry (automatically syndicated to Glama.ai).
 

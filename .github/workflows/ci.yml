@@ -32,7 +32,7 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Run full test suite (all 9 tools + Streamable HTTP MCP)
+      - name: Run full test suite (all 10 tools + Streamable HTTP MCP)
         run: npm test
 
       - name: Install mcp-publisher CLI

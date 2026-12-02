@@ -8,6 +8,7 @@ import { calculateJudgmentInterest } from '../calculators/judgmentInterest.js';
 import { calculateMaxAllowableOffer } from '../calculators/maxAllowableOffer.js';
 import { calculateRentalCashFlow } from '../calculators/rentalCashFlow.js';
 import { calculateMultiCatCalories } from '../purrtrack/calorieCalculator.js';
+import { calculatePetExpenses } from '../purrtrack/petExpenseCalculator.js';
 import { defaultRemedyVaultClient, type RemedyVaultClient } from '../purrtrack/remedyVaultClient.js';
 import { lookupRemedyVault } from '../purrtrack/remedyVaultLookup.js';
 
@@ -442,6 +443,92 @@ export function createJazzyMcpServer(options?: CreateServerOptions): McpServer {
             : 'Failed to fetch live Remedy Vault catalog',
         );
       }
+    },
+  );
+
+  // Tool 10: PurrTrack Pet Expense & Multi-Cat Budget Calculator
+  server.registerTool(
+    'purrtrack_pet_expense_calculator',
+    {
+      title: 'PurrTrack — Multi-Cat Pet Expense & Holistic Budget Calculator',
+      description:
+        'Calculates multi-cat monthly, annual, weekly, daily, and per-cat care budgets across wet/dry/raw food, Smart Pantry staples, holistic supplements, litter, treats, and everyday care supplies, with direct links to save a private browser ledger & free PDF report at https://pet-expenses.mypurrtrack.com.',
+      inputSchema: {
+        catCount: z
+          .number()
+          .int()
+          .min(1)
+          .max(50)
+          .default(1)
+          .describe('Number of cats in the household (default 1).'),
+        wetFoodMonthly: z
+          .number()
+          .min(0)
+          .default(0)
+          .describe('Monthly wet canned/pouch food spend in USD.'),
+        dryFoodMonthly: z
+          .number()
+          .min(0)
+          .default(0)
+          .describe('Monthly dry or freeze-dried bag food spend in USD.'),
+        rawOrHomemadeMonthly: z
+          .number()
+          .min(0)
+          .default(0)
+          .describe('Monthly raw meat or homemade cat food ingredients spend in USD.'),
+        smartPantryStaplesMonthly: z
+          .number()
+          .min(0)
+          .default(0)
+          .describe('Monthly Smart Pantry staples spend (broths, goat milk powder, toppers) in USD.'),
+        holisticSupplementsMonthly: z
+          .number()
+          .min(0)
+          .default(0)
+          .describe(
+            'Monthly natural/holistic supplements, herbs, cell salts, mushrooms, and omega oils spend in USD.',
+          ),
+        litterMonthly: z
+          .number()
+          .min(0)
+          .default(0)
+          .describe('Monthly litter and litter-box supply spend in USD.'),
+        treatsMonthly: z
+          .number()
+          .min(0)
+          .default(0)
+          .describe('Monthly treats and quick snacks spend in USD.'),
+        everydayCareAndSuppliesMonthly: z
+          .number()
+          .min(0)
+          .default(0)
+          .describe('Monthly everyday care, stainless bowls, fountain filters, grooming, and toys spend in USD.'),
+        emergencyReserveMonthly: z
+          .number()
+          .min(0)
+          .default(0)
+          .describe('Optional monthly savings reserve set aside for unexpected care in USD.'),
+        customItems: z
+          .array(
+            z.object({
+              label: z.string().min(1).max(80).describe('Custom expense item label.'),
+              monthlyAmount: z.number().min(0).describe('Monthly spend in USD.'),
+            }),
+          )
+          .max(15)
+          .optional()
+          .describe('Optional additional custom monthly feline care expense items.'),
+        monthlyBudgetCap: z
+          .number()
+          .positive()
+          .optional()
+          .describe('Optional target monthly household budget cap in USD for under/over budget comparison.'),
+      },
+      annotations: READ_ONLY_LOCAL_ANNOTATIONS,
+    },
+    async (args) => {
+      const result = calculatePetExpenses(args);
+      return jsonToolResponse(result);
     },
   );
 

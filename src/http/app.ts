@@ -109,10 +109,15 @@ function buildDiscoveryCard() {
       purrTrack: {
         name: 'PurrTrack Holistic Feline',
         appUrl: 'https://app.mypurrtrack.com',
+        petExpenseTrackerUrl: 'https://pet-expenses.mypurrtrack.com',
         remedyVaultUrl: 'https://www.mypurrtrack.com/remedy-vault',
         amazonStorefront: 'https://www.amazon.com/shop/acrazykittencaboodle',
         contactEmail: 'team@mypurrtrack.com',
-        tools: ['purrtrack_multi_cat_calorie_calculator', 'purrtrack_remedy_vault_lookup'],
+        tools: [
+          'purrtrack_multi_cat_calorie_calculator',
+          'purrtrack_remedy_vault_lookup',
+          'purrtrack_pet_expense_calculator',
+        ],
       },
     },
   };
@@ -148,7 +153,7 @@ export function createHttpMcpApp(options?: HttpAppOptions): Server {
         name: SERVER_NAME,
         version: SERVER_VERSION,
         mode: 'stateless-read-only',
-        toolCount: 9,
+        toolCount: 10,
       });
       return;
     }
