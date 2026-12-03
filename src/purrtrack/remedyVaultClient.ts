@@ -1,9 +1,12 @@
 /**
  * Cached Live JSON Client for PurrTrack's Public Holistic Remedy Vault
- * Source: https://www.mypurrtrack.com/remedy-vault?format=json (Squarespace public JSON feed)
+ * Sources (in priority order):
+ *   1. https://www.mypurrtrack.com/remedy-vault/feed.json (custom-domain static feed once cut over)
+ *   2. https://mypurrtrack-site.web.app/remedy-vault/feed.json (Firebase Hosting live static feed)
+ *   3. https://www.mypurrtrack.com/remedy-vault?format=json (legacy Squarespace paginated JSON fallback)
  *
  * - Strictly read-only public HTTPS fetch (NEVER touches production Firestore).
- * - Paginates through all pages via `pagination.nextPageUrl`.
+ * - Paginates through all pages via `pagination.nextPageUrl` when present.
  * - Caches parsed entries in-memory with configurable TTL (default 15 minutes) to minimize latency
  *   and upstream requests on $0 Cloud Run free tier.
  * - Sanitizes descriptions to remain strictly natural/homeopathic/herbal/DIY with zero vet clinic
@@ -31,10 +34,11 @@ export interface RemedyVaultCatalog {
   totalPagesFetched: number;
 }
 
-interface SquarespaceRawItem {
+interface RemedyVaultRawItem {
   id?: string;
   urlId?: string;
   fullUrl?: string;
+  vaultUrl?: string;
   title?: string;
   categories?: string[];
   tags?: string[];
@@ -43,8 +47,8 @@ interface SquarespaceRawItem {
   publishOn?: number;
 }
 
-interface SquarespacePageResponse {
-  items?: SquarespaceRawItem[];
+interface RemedyVaultPageResponse {
+  items?: RemedyVaultRawItem[];
   pagination?: {
     nextPage?: boolean;
     nextPageUrl?: string;
@@ -52,8 +56,27 @@ interface SquarespacePageResponse {
 }
 
 export const REMEDY_VAULT_BASE_URL = 'https://www.mypurrtrack.com';
-export const REMEDY_VAULT_JSON_URL = `${REMEDY_VAULT_BASE_URL}/remedy-vault?format=json`;
+export const REMEDY_VAULT_CUSTOM_DOMAIN_FEED_URL = `${REMEDY_VAULT_BASE_URL}/remedy-vault/feed.json`;
+export const REMEDY_VAULT_FIREBASE_FEED_URL = 'https://mypurrtrack-site.web.app/remedy-vault/feed.json';
+export const REMEDY_VAULT_LEGACY_JSON_URL = `${REMEDY_VAULT_BASE_URL}/remedy-vault?format=json`;
+
+/** Primary feed URL (auto-activates on custom domain once cut over to Firebase Hosting). */
+export const REMEDY_VAULT_JSON_URL = REMEDY_VAULT_CUSTOM_DOMAIN_FEED_URL;
+
+/**
+ * Ordered live Remedy Vault JSON feed candidates:
+ * 1. Custom domain Firebase static feed (auto-activates seamlessly on DNS cutover)
+ * 2. Firebase Hosting direct static feed (live immediately with all Remedy Vault remedies)
+ * 3. Legacy Squarespace paginated `?format=json` feed (graceful fallback)
+ */
+export const REMEDY_VAULT_FEED_URLS: readonly string[] = [
+  REMEDY_VAULT_CUSTOM_DOMAIN_FEED_URL,
+  REMEDY_VAULT_FIREBASE_FEED_URL,
+  REMEDY_VAULT_LEGACY_JSON_URL,
+];
+
 const DEFAULT_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const DEFAULT_REQUEST_TIMEOUT_MS = 6000;
 const MAX_PAGES = 10;
 
 export function decodeHtmlEntities(input: string): string {
@@ -105,7 +128,7 @@ function extractSection(plainBody: string, headingRegex: RegExp): string | null 
   if (!match || match.index === undefined) return null;
   const afterHeading = plainBody.slice(match.index + match[0].length).trim();
   const stopMatch =
-    /(?:The Problem:|The Reality:|The Remedy:|How To Use It:|Cross-Reference Suggestion:|Shop on Amazon|Frequently Asked Questions)/i.exec(
+    /(?:The Problem:|The Reality:|The Remedy:|How To Use It:|Cross-Reference Suggestion:|Feline Safety Guardrails:|Shop on Amazon|Check Current Price on Amazon|Frequently Asked Questions)/i.exec(
       afterHeading,
     );
   const rawSection = stopMatch ? afterHeading.slice(0, stopMatch.index).trim() : afterHeading;
@@ -114,16 +137,18 @@ function extractSection(plainBody: string, headingRegex: RegExp): string | null 
   return cleaned.length > 320 ? `${cleaned.slice(0, 317).trimEnd()}...` : cleaned;
 }
 
-export function parseSquarespaceItem(raw: SquarespaceRawItem): RemedyVaultItem | null {
+export function parseRemedyVaultItem(raw: RemedyVaultRawItem): RemedyVaultItem | null {
   const title = decodeHtmlEntities(raw.title ?? '');
   const urlId = (raw.urlId ?? '').trim().replace(/^\/+|\/+$/g, '');
   if (!title || !urlId) return null;
 
-  const fullUrl = raw.fullUrl
-    ? raw.fullUrl.startsWith('http')
-      ? raw.fullUrl
-      : `${REMEDY_VAULT_BASE_URL}${raw.fullUrl.startsWith('/') ? '' : '/'}${raw.fullUrl}`
-    : `${REMEDY_VAULT_BASE_URL}/remedy-vault/${urlId}`;
+  const fullUrl = raw.vaultUrl?.startsWith('http')
+    ? raw.vaultUrl
+    : raw.fullUrl
+      ? raw.fullUrl.startsWith('http')
+        ? raw.fullUrl
+        : `${REMEDY_VAULT_BASE_URL}${raw.fullUrl.startsWith('/') ? '' : '/'}${raw.fullUrl}`
+      : `${REMEDY_VAULT_BASE_URL}/remedy-vault/${urlId}`;
 
   const excerptText = sanitizeNaturalRemedyText(stripHtmlToText(raw.excerpt ?? ''));
   const bodyText = stripHtmlToText(raw.body ?? '');
@@ -157,18 +182,109 @@ export function parseSquarespaceItem(raw: SquarespaceRawItem): RemedyVaultItem |
   };
 }
 
+/** Backwards-compatible alias for `parseRemedyVaultItem`. */
+export const parseSquarespaceItem = parseRemedyVaultItem;
+
 export class RemedyVaultClient {
   private cache: { catalog: RemedyVaultCatalog; expiresAt: number } | null = null;
   private readonly ttlMs: number;
   private readonly fetchImpl: typeof fetch;
+  private readonly feedUrls: readonly string[];
+  private readonly requestTimeoutMs: number;
 
-  constructor(options?: { ttlMs?: number; fetchImpl?: typeof fetch }) {
+  constructor(options?: {
+    ttlMs?: number;
+    fetchImpl?: typeof fetch;
+    feedUrls?: readonly string[];
+    requestTimeoutMs?: number;
+  }) {
     this.ttlMs = options?.ttlMs ?? DEFAULT_CACHE_TTL_MS;
     this.fetchImpl = options?.fetchImpl ?? globalThis.fetch;
+    this.feedUrls =
+      options?.feedUrls && options.feedUrls.length > 0 ? options.feedUrls : REMEDY_VAULT_FEED_URLS;
+    this.requestTimeoutMs = options?.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
   }
 
   clearCache(): void {
     this.cache = null;
+  }
+
+  private async fetchCatalogFromSource(startUrl: string): Promise<{
+    items: RemedyVaultItem[];
+    pagesFetched: number;
+    sourceUrl: string;
+  }> {
+    const items: RemedyVaultItem[] = [];
+    const seenIds = new Set<string>();
+    const startOrigin = new URL(startUrl).origin;
+    const isLegacySquarespace = /[?&]format=json\b/i.test(startUrl);
+
+    let nextUrl: string | null = startUrl;
+    let pagesFetched = 0;
+
+    while (nextUrl && pagesFetched < MAX_PAGES) {
+      const currentUrl: string = nextUrl;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), this.requestTimeoutMs);
+      let resp: Response;
+      try {
+        resp = await this.fetchImpl(currentUrl, {
+          method: 'GET',
+          headers: {
+            Accept: 'application/json',
+            'User-Agent': 'PurrTrack-MCP-Server/1.0 (+https://app.mypurrtrack.com)',
+          },
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timeout);
+      }
+
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}`);
+      }
+
+      const pageData = (await resp.json()) as RemedyVaultPageResponse;
+      if (!pageData || !Array.isArray(pageData.items)) {
+        throw new Error('JSON response missing items array');
+      }
+
+      pagesFetched += 1;
+
+      for (const rawItem of pageData.items) {
+        const parsed = parseRemedyVaultItem(rawItem);
+        if (parsed && !seenIds.has(parsed.id)) {
+          seenIds.add(parsed.id);
+          items.push(parsed);
+        }
+      }
+
+      const nextPagePath = pageData.pagination?.nextPage ? pageData.pagination.nextPageUrl : null;
+      if (nextPagePath) {
+        const resolved = nextPagePath.startsWith('http')
+          ? nextPagePath
+          : `${startOrigin}${nextPagePath.startsWith('/') ? '' : '/'}${nextPagePath}`;
+
+        const candidateNext =
+          isLegacySquarespace && !/[?&]format=json\b/i.test(resolved)
+            ? `${resolved}${resolved.includes('?') ? '&' : '?'}format=json`
+            : resolved;
+
+        nextUrl = candidateNext !== currentUrl ? candidateNext : null;
+      } else {
+        nextUrl = null;
+      }
+    }
+
+    if (items.length === 0) {
+      throw new Error('Feed returned 0 valid Remedy Vault entries');
+    }
+
+    return {
+      items,
+      pagesFetched,
+      sourceUrl: startUrl,
+    };
   }
 
   async getCatalog(forceRefresh = false): Promise<RemedyVaultCatalog> {
@@ -180,81 +296,43 @@ export class RemedyVaultClient {
       };
     }
 
-    try {
-      const items: RemedyVaultItem[] = [];
-      const seenIds = new Set<string>();
-      let nextUrl: string | null = REMEDY_VAULT_JSON_URL;
-      let pagesFetched = 0;
+    const errors: string[] = [];
+    for (const candidateUrl of this.feedUrls) {
+      try {
+        const { items, pagesFetched, sourceUrl } = await this.fetchCatalogFromSource(candidateUrl);
+        const categories = Array.from(
+          new Set(items.flatMap((it) => it.categories)),
+        ).sort((a, b) => a.localeCompare(b));
 
-      while (nextUrl && pagesFetched < MAX_PAGES) {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 8000);
-        let resp: Response;
-        try {
-          resp = await this.fetchImpl(nextUrl, {
-            method: 'GET',
-            headers: {
-              Accept: 'application/json',
-              'User-Agent': 'PurrTrack-MCP-Server/1.0 (+https://app.mypurrtrack.com)',
-            },
-            signal: controller.signal,
-          });
-        } finally {
-          clearTimeout(timeout);
-        }
-
-        if (!resp.ok) {
-          throw new Error(`Remedy Vault JSON returned HTTP ${resp.status}`);
-        }
-
-        const pageData = (await resp.json()) as SquarespacePageResponse;
-        pagesFetched += 1;
-
-        for (const rawItem of pageData.items ?? []) {
-          const parsed = parseSquarespaceItem(rawItem);
-          if (parsed && !seenIds.has(parsed.id)) {
-            seenIds.add(parsed.id);
-            items.push(parsed);
-          }
-        }
-
-        const nextPagePath = pageData.pagination?.nextPage ? pageData.pagination.nextPageUrl : null;
-        if (nextPagePath) {
-          const sep = nextPagePath.includes('?') ? '&' : '?';
-          nextUrl = `${REMEDY_VAULT_BASE_URL}${nextPagePath}${sep}format=json`;
-        } else {
-          nextUrl = null;
-        }
-      }
-
-      const categories = Array.from(
-        new Set(items.flatMap((it) => it.categories)),
-      ).sort((a, b) => a.localeCompare(b));
-
-      const catalog: RemedyVaultCatalog = {
-        items,
-        categories,
-        sourceUrl: REMEDY_VAULT_JSON_URL,
-        fetchedAt: new Date(now).toISOString(),
-        fromCache: false,
-        totalPagesFetched: pagesFetched,
-      };
-
-      this.cache = {
-        catalog,
-        expiresAt: now + this.ttlMs,
-      };
-      return catalog;
-    } catch (error) {
-      // Stale-while-error fallback if cache exists
-      if (this.cache) {
-        return {
-          ...this.cache.catalog,
-          fromCache: true,
+        const catalog: RemedyVaultCatalog = {
+          items,
+          categories,
+          sourceUrl,
+          fetchedAt: new Date(now).toISOString(),
+          fromCache: false,
+          totalPagesFetched: pagesFetched,
         };
+
+        this.cache = {
+          catalog,
+          expiresAt: now + this.ttlMs,
+        };
+        return catalog;
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        errors.push(`${candidateUrl} (${reason})`);
       }
-      throw error;
     }
+
+    // Stale-while-error fallback if cache exists
+    if (this.cache) {
+      return {
+        ...this.cache.catalog,
+        fromCache: true,
+      };
+    }
+
+    throw new Error(`All Remedy Vault JSON sources failed: ${errors.join('; ')}`);
   }
 }
 

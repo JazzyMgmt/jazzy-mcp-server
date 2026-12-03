@@ -30,7 +30,7 @@ Stateless, read-only **Streamable HTTP** Model Context Protocol (MCP) server bui
 | # | Tool Name | Description |
 |---|---|---|
 | 8 | `purrtrack_multi_cat_calorie_calculator` | Multi-cat wet/dry daily calorie targets, fractional wet cans, Multi-Tap `+5 kcal` toppers, and exact PurrTrack dry-bag pantry density (`kcalPerLb`/`kcalPerOz`/`kcalPerCup`/`kcalPerGram`), bag levels (`Full` → `1/4`), low-stock alerts, and runway days. |
-| 9 | `purrtrack_remedy_vault_lookup` | Live cached paginated JSON search over `https://www.mypurrtrack.com/remedy-vault?format=json` using PurrTrack's 14 holistic symptom blueprints, renal-only baking soda guardrail, constipation/urinary disambiguation, and feline toxicity warnings. |
+| 9 | `purrtrack_remedy_vault_lookup` | Live cached JSON search over `https://www.mypurrtrack.com/remedy-vault/feed.json` and `https://mypurrtrack-site.web.app/remedy-vault/feed.json` (with graceful fallback to legacy paginated `https://www.mypurrtrack.com/remedy-vault?format=json`) using PurrTrack's 14 holistic symptom blueprints, renal-only baking soda guardrail, constipation/urinary disambiguation, and feline toxicity warnings. |
 | 10 | `purrtrack_pet_expense_calculator` | Multi-cat monthly, annual, weekly, daily, and per-cat budget calculator (wet/dry/raw food, Smart Pantry staples, holistic supplements, litter, treats, everyday care) with direct links to the free private browser ledger & PDF report at `https://pet-expenses.mypurrtrack.com`. |
 
 ---

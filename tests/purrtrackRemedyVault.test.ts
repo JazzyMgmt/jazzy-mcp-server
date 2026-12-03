@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  REMEDY_VAULT_CUSTOM_DOMAIN_FEED_URL,
+  REMEDY_VAULT_FEED_URLS,
+  REMEDY_VAULT_FIREBASE_FEED_URL,
+  REMEDY_VAULT_LEGACY_JSON_URL,
   RemedyVaultClient,
   sanitizeNaturalRemedyText,
 } from '../src/purrtrack/remedyVaultClient.js';
@@ -77,6 +81,24 @@ const MOCK_PAGE_2 = {
   },
 };
 
+const MOCK_FIREBASE_FEED = {
+  generatedAt: '2026-12-03T03:16:37.157Z',
+  items: [
+    ...MOCK_PAGE_1.items.map((it) => ({
+      ...it,
+      vaultUrl: `https://www.mypurrtrack.com${it.fullUrl}`,
+    })),
+    ...MOCK_PAGE_2.items.map((it) => ({
+      ...it,
+      vaultUrl: `https://www.mypurrtrack.com${it.fullUrl}`,
+    })),
+  ],
+  pagination: {
+    nextPage: false,
+    pageSize: 5,
+  },
+};
+
 function createMockFetch() {
   return vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
@@ -89,6 +111,133 @@ function createMockFetch() {
 }
 
 describe('Brand B — Tool 9: PurrTrack Holistic Remedy Vault Symptom Lookup', () => {
+  it('orders live feed candidates with custom domain feed.json, Firebase web.app feed.json, then legacy ?format=json', () => {
+    expect(REMEDY_VAULT_FEED_URLS).toEqual([
+      'https://www.mypurrtrack.com/remedy-vault/feed.json',
+      'https://mypurrtrack-site.web.app/remedy-vault/feed.json',
+      'https://www.mypurrtrack.com/remedy-vault?format=json',
+    ]);
+  });
+
+  it('prefers custom domain feed.json directly once cut over (single request)', async () => {
+    const requestedUrls: string[] = [];
+    const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      requestedUrls.push(url);
+      return new Response(JSON.stringify(MOCK_FIREBASE_FEED), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as unknown as typeof fetch;
+
+    const client = new RemedyVaultClient({ ttlMs: 60_000, fetchImpl: mockFetch });
+    const catalog = await client.getCatalog();
+
+    expect(requestedUrls).toEqual([REMEDY_VAULT_CUSTOM_DOMAIN_FEED_URL]);
+    expect(catalog.sourceUrl).toBe(REMEDY_VAULT_CUSTOM_DOMAIN_FEED_URL);
+    expect(catalog.items).toHaveLength(5);
+    expect(catalog.totalPagesFetched).toBe(1);
+    expect(catalog.items[0].vaultUrl).toBe(
+      'https://www.mypurrtrack.com/remedy-vault/slippery-elm-bark-powder',
+    );
+  });
+
+  it('falls back to Firebase Hosting feed.json when custom domain feed.json returns 404 (pre-cutover)', async () => {
+    const requestedUrls: string[] = [];
+    const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      requestedUrls.push(url);
+      if (url === REMEDY_VAULT_CUSTOM_DOMAIN_FEED_URL) {
+        return new Response('<html>404 Not Found</html>', {
+          status: 404,
+          headers: { 'Content-Type': 'text/html' },
+        });
+      }
+      if (url === REMEDY_VAULT_FIREBASE_FEED_URL) {
+        return new Response(JSON.stringify(MOCK_FIREBASE_FEED), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response('unexpected', { status: 500 });
+    }) as unknown as typeof fetch;
+
+    const client = new RemedyVaultClient({ ttlMs: 60_000, fetchImpl: mockFetch });
+    const result = await lookupRemedyVault({ symptomQuery: 'sneezing' }, client);
+
+    expect(requestedUrls).toEqual([
+      REMEDY_VAULT_CUSTOM_DOMAIN_FEED_URL,
+      REMEDY_VAULT_FIREBASE_FEED_URL,
+    ]);
+    expect(result.catalogMetadata.sourceUrl).toBe(REMEDY_VAULT_FIREBASE_FEED_URL);
+    expect(result.catalogMetadata.totalVaultRemediesIndexed).toBe(5);
+  });
+
+  it('falls back to legacy Squarespace paginated ?format=json if both feed.json endpoints fail or return HTML', async () => {
+    const requestedUrls: string[] = [];
+    const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      requestedUrls.push(url);
+      if (url === REMEDY_VAULT_CUSTOM_DOMAIN_FEED_URL) {
+        return new Response('<html>SPA fallback</html>', {
+          status: 200,
+          headers: { 'Content-Type': 'text/html' },
+        });
+      }
+      if (url === REMEDY_VAULT_FIREBASE_FEED_URL) {
+        return new Response('Service Unavailable', { status: 503 });
+      }
+      const payload = url.includes('offset=') ? MOCK_PAGE_2 : MOCK_PAGE_1;
+      return new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as unknown as typeof fetch;
+
+    const client = new RemedyVaultClient({ ttlMs: 60_000, fetchImpl: mockFetch });
+    const catalog = await client.getCatalog();
+
+    expect(requestedUrls).toEqual([
+      REMEDY_VAULT_CUSTOM_DOMAIN_FEED_URL,
+      REMEDY_VAULT_FIREBASE_FEED_URL,
+      REMEDY_VAULT_LEGACY_JSON_URL,
+      'https://www.mypurrtrack.com/remedy-vault?offset=1780000200000&format=json',
+    ]);
+    expect(catalog.sourceUrl).toBe(REMEDY_VAULT_LEGACY_JSON_URL);
+    expect(catalog.items).toHaveLength(5);
+    expect(catalog.totalPagesFetched).toBe(2);
+  });
+
+  it('returns stale cached catalog when all sources fail on refresh, and throws if no cache exists', async () => {
+    let failAll = false;
+    const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
+      if (failAll) {
+        return new Response('Down', { status: 503 });
+      }
+      const url = String(input);
+      if (url === REMEDY_VAULT_FIREBASE_FEED_URL) {
+        return new Response(JSON.stringify(MOCK_FIREBASE_FEED), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response('Not Found', { status: 404 });
+    }) as unknown as typeof fetch;
+
+    const client = new RemedyVaultClient({ ttlMs: 60_000, fetchImpl: mockFetch });
+    const initial = await client.getCatalog();
+    expect(initial.fromCache).toBe(false);
+    expect(initial.items).toHaveLength(5);
+
+    failAll = true;
+    const stale = await client.getCatalog(true);
+    expect(stale.fromCache).toBe(true);
+    expect(stale.items).toHaveLength(5);
+
+    const coldClient = new RemedyVaultClient({ ttlMs: 60_000, fetchImpl: mockFetch });
+    await expect(coldClient.getCatalog()).rejects.toThrow(/All Remedy Vault JSON sources failed/);
+  });
+
   it('paginates live JSON, caches reads within TTL, and enforces strict natural-only text sanitization', async () => {
     const mockFetch = createMockFetch();
     const client = new RemedyVaultClient({ ttlMs: 60_000, fetchImpl: mockFetch });
