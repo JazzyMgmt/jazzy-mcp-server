@@ -1,0 +1,40 @@
+{
+  "hosting": {
+    "public": "public",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "/mcp",
+        "run": {
+          "serviceId": "jazzy-mcp-server",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/healthz",
+        "run": {
+          "serviceId": "jazzy-mcp-server",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/.well-known/mcp/server-card.json",
+        "run": {
+          "serviceId": "jazzy-mcp-server",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "**",
+        "run": {
+          "serviceId": "jazzy-mcp-server",
+          "region": "us-central1"
+        }
+      }
+    ]
+  }
+}
