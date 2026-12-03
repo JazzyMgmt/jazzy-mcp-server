@@ -1,8 +1,12 @@
+import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { createJazzyMcpServer, SERVER_NAME, SERVER_VERSION } from '../mcp/createServer.js';
 import type { RemedyVaultClient } from '../purrtrack/remedyVaultClient.js';
 import { SlidingWindowRateLimiter } from './rateLimit.js';
+
+const ICON_PNG_BUFFER = readFileSync(new URL('../../assets/icon.png', import.meta.url));
+const ICON_SVG_BUFFER = readFileSync(new URL('../../assets/icon.svg', import.meta.url));
 
 export interface HttpAppOptions {
   rateLimitMax?: number;
@@ -23,7 +27,7 @@ function extractClientIp(req: IncomingMessage): string {
 
 function setSecurityAndCorsHeaders(res: ServerResponse): void {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, GET, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, GET, HEAD, OPTIONS');
   res.setHeader(
     'Access-Control-Allow-Headers',
     'Content-Type, Accept, Mcp-Session-Id, MCP-Protocol-Version',
@@ -38,6 +42,23 @@ function sendJson(res: ServerResponse, statusCode: number, body: unknown): void 
   res.statusCode = statusCode;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Content-Length', Buffer.byteLength(payload));
+  res.end(payload);
+}
+
+function sendStaticAsset(
+  res: ServerResponse,
+  method: string,
+  contentType: string,
+  payload: Buffer,
+): void {
+  res.statusCode = 200;
+  res.setHeader('Content-Type', contentType);
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.setHeader('Content-Length', payload.length);
+  if (method === 'HEAD') {
+    res.end();
+    return;
+  }
   res.end(payload);
 }
 
@@ -91,6 +112,10 @@ function buildDiscoveryCard() {
     transport: 'streamable-http',
     endpoint: '/mcp',
     mode: 'stateless-read-only',
+    icons: [
+      { src: '/icon.png', mimeType: 'image/png', sizes: ['512x512'] },
+      { src: '/icon.svg', mimeType: 'image/svg+xml', sizes: ['any'] },
+    ],
     brands: {
       jazzyManagement: {
         name: 'Jazzy Management LLC',
@@ -144,6 +169,16 @@ export function createHttpMcpApp(options?: HttpAppOptions): Server {
     if (method === 'OPTIONS') {
       res.statusCode = 204;
       res.end();
+      return;
+    }
+
+    if (urlPath === '/icon.png' && (method === 'GET' || method === 'HEAD')) {
+      sendStaticAsset(res, method, 'image/png', ICON_PNG_BUFFER);
+      return;
+    }
+
+    if (urlPath === '/icon.svg' && (method === 'GET' || method === 'HEAD')) {
+      sendStaticAsset(res, method, 'image/svg+xml; charset=utf-8', ICON_SVG_BUFFER);
       return;
     }
 
