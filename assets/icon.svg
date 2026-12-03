@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none" role="img" aria-label="Jazzy Management Financial Analytics Icon">
+  <defs>
+    <linearGradient id="bg" x1="48" y1="24" x2="464" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B162C" />
+      <stop offset="55%" stop-color="#112447" />
+      <stop offset="100%" stop-color="#193564" />
+    </linearGradient>
+    <linearGradient id="borderGlow" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60A5FA" stop-opacity="0.45" />
+      <stop offset="50%" stop-color="#2DD4BF" stop-opacity="0.25" />
+      <stop offset="100%" stop-color="#FBBF24" stop-opacity="0.45" />
+    </linearGradient>
+    <linearGradient id="bar1" x1="0" y1="276" x2="0" y2="404" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60A5FA" />
+      <stop offset="100%" stop-color="#2563EB" />
+    </linearGradient>
+    <linearGradient id="bar2" x1="0" y1="224" x2="0" y2="404" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#0284C7" />
+    </linearGradient>
+    <linearGradient id="bar3" x1="0" y1="176" x2="0" y2="404" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2DD4BF" />
+      <stop offset="100%" stop-color="#0D9488" />
+    </linearGradient>
+    <linearGradient id="bar4" x1="0" y1="124" x2="0" y2="404" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FCD34D" />
+      <stop offset="100%" stop-color="#D97706" />
+    </linearGradient>
+    <linearGradient id="trend" x1="92" y1="232" x2="416" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7DD3FC" />
+      <stop offset="55%" stop-color="#5EEAD4" />
+      <stop offset="100%" stop-color="#FDE68A" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded square executive backdrop -->
+  <rect x="16" y="16" width="480" height="480" rx="104" fill="url(#bg)" />
+  <rect x="20" y="20" width="472" height="472" rx="100" stroke="url(#borderGlow)" stroke-width="6" />
+
+  <!-- Subtle financial ledger gridlines -->
+  <g stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="2.5">
+    <line x1="76" y1="156" x2="436" y2="156" />
+    <line x1="76" y1="238" x2="436" y2="238" />
+    <line x1="76" y1="320" x2="436" y2="320" />
+  </g>
+
+  <!-- Ascending analytics bars -->
+  <rect x="92" y="290" width="64" height="114" rx="16" fill="url(#bar1)" />
+  <rect x="180" y="236" width="64" height="168" rx="16" fill="url(#bar2)" />
+  <rect x="268" y="184" width="64" height="220" rx="16" fill="url(#bar3)" />
+  <rect x="356" y="132" width="64" height="272" rx="16" fill="url(#bar4)" />
+
+  <!-- Crisp ledger baseline -->
+  <rect x="74" y="400" width="364" height="12" rx="6" fill="#E2E8F0" fill-opacity="0.92" />
+
+  <!-- Upward financial trendline & arrow -->
+  <path
+    d="M116 232 L212 178 L300 132 L388 86"
+    stroke="url(#trend)"
+    stroke-width="14"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M350 76 L396 82 L378 124"
+    stroke="#FDE68A"
+    stroke-width="14"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Trendline data nodes -->
+  <circle cx="116" cy="232" r="14" fill="#0B162C" stroke="#7DD3FC" stroke-width="7" />
+  <circle cx="212" cy="178" r="14" fill="#0B162C" stroke="#5EEAD4" stroke-width="7" />
+  <circle cx="300" cy="132" r="14" fill="#0B162C" stroke="#5EEAD4" stroke-width="7" />
+</svg>

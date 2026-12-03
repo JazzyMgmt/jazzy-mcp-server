@@ -166,11 +166,13 @@ jobs:
           echo "Live Cloud Run URL: ${SERVICE_URL}"
           echo "Live MCP Streamable HTTP Endpoint: ${MCP_URL}"
 
-      - name: "Live Smoke Test (/healthz + MCP tools/list)"
+      - name: "Live Smoke Test (/healthz + /icon.png + /icon.svg + MCP tools/list)"
         env:
           SERVICE_URL: ${{ steps.deploy.outputs.service_url }}
         run: |
           curl -fsSL "${SERVICE_URL}/healthz" | jq .
+          curl -fsSI "${SERVICE_URL}/icon.png" | grep -iq "content-type: image/png"
+          curl -fsSI "${SERVICE_URL}/icon.svg" | grep -iq "content-type: image/svg+xml"
           TOOLS_COUNT=$(curl -fsSL -X POST "${SERVICE_URL}/mcp" \
             -H "Content-Type: application/json" \
             -H "Accept: application/json, text/event-stream" \
@@ -193,7 +195,7 @@ jobs:
             | tar -xz mcp-publisher
           chmod +x ./mcp-publisher
 
-      - name: "Stamp live Cloud Run MCP URL & unique semver into server.json"
+      - name: "Stamp live Cloud Run MCP URL, icons & unique semver into server.json"
         env:
           MCP_URL: ${{ needs.deploy-cloud-run.outputs.mcp_url }}
           RUN_NUMBER: ${{ github.run_number }}
@@ -205,8 +207,14 @@ jobs:
             VERSION="1.0.${RUN_NUMBER}"
           fi
 
-          jq --arg url "$MCP_URL" --arg ver "$VERSION" \
-            '.version = $ver | .remotes[0].url = $url' \
+          BASE_URL="${MCP_URL%/mcp}"
+          jq --arg url "$MCP_URL" --arg base "$BASE_URL" --arg ver "$VERSION" \
+            '.version = $ver
+             | .remotes[0].url = $url
+             | .icons = [
+                 {"src": ($base + "/icon.png"), "mimeType": "image/png", "sizes": ["512x512"]},
+                 {"src": ($base + "/icon.svg"), "mimeType": "image/svg+xml", "sizes": ["any"]}
+               ]' \
             server.json > server.tmp.json
           mv server.tmp.json server.json
 

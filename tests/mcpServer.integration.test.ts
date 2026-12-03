@@ -80,6 +80,35 @@ describe('End-to-End Stateless Streamable HTTP MCP Server (All 9 Tools)', () => 
     expect(getMcp.status).toBe(405);
   });
 
+  it('serves 512x512 PNG and SVG server icons with CORS headers', async () => {
+    const pngResp = await fetch(`${baseUrl}/icon.png`);
+    expect(pngResp.status).toBe(200);
+    expect(pngResp.headers.get('content-type')).toBe('image/png');
+    expect(pngResp.headers.get('access-control-allow-origin')).toBe('*');
+    const pngBytes = Buffer.from(await pngResp.arrayBuffer());
+    // Valid PNG magic header + 512x512 IHDR dimensions
+    expect(pngBytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))).toBe(true);
+    expect(pngBytes.readUInt32BE(16)).toBe(512);
+    expect(pngBytes.readUInt32BE(20)).toBe(512);
+
+    const pngHead = await fetch(`${baseUrl}/icon.png`, { method: 'HEAD' });
+    expect(pngHead.status).toBe(200);
+    expect(pngHead.headers.get('content-type')).toBe('image/png');
+    expect(pngHead.headers.get('access-control-allow-origin')).toBe('*');
+
+    const svgResp = await fetch(`${baseUrl}/icon.svg`);
+    expect(svgResp.status).toBe(200);
+    expect(svgResp.headers.get('content-type')).toContain('image/svg+xml');
+    expect(svgResp.headers.get('access-control-allow-origin')).toBe('*');
+    const svgText = await svgResp.text();
+    expect(svgText).toContain('<svg');
+    expect(svgText).toContain('viewBox="0 0 512 512"');
+
+    const svgHead = await fetch(`${baseUrl}/icon.svg`, { method: 'HEAD' });
+    expect(svgHead.status).toBe(200);
+    expect(svgHead.headers.get('content-type')).toContain('image/svg+xml');
+  });
+
   it('completes MCP initialize and lists all 10 read-only tools', async () => {
     const init = await mcpRpc('initialize', {
       protocolVersion: '2025-03-26',

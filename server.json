@@ -5,6 +5,22 @@
   "description": "Read-only legal/real-estate finance calculators & PurrTrack feline calorie, remedy & budget tools.",
   "version": "1.0.0",
   "websiteUrl": "https://jazzymgmt.com",
+  "icons": [
+    {
+      "src": "https://jazzy-mcp-server-mzyed724oa-uc.a.run.app/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "512x512"
+      ]
+    },
+    {
+      "src": "https://jazzy-mcp-server-mzyed724oa-uc.a.run.app/icon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": [
+        "any"
+      ]
+    }
+  ],
   "repository": {
     "url": "https://github.com/JazzyMgmt/jazzy-mcp-server",
     "source": "github",
@@ -13,7 +29,7 @@
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://jazzy-mcp-server-uc.a.run.app/mcp"
+      "url": "https://jazzy-mcp-server-mzyed724oa-uc.a.run.app/mcp"
     }
   ]
 }
