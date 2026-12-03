@@ -1,8 +1,9 @@
-name: Deploy $0 Cloud Run & Auto-Publish Official MCP Registry
+name: "Deploy $0 Cloud Run & Auto-Publish Official MCP Registry"
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -14,47 +15,48 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  GCP_REGION: us-central1
-  AR_REPOSITORY: jazzy-mcp
-  CLOUD_RUN_SERVICE: jazzy-mcp-server
+  GCP_REGION: "us-central1"
+  AR_REPOSITORY: "jazzy-mcp"
+  CLOUD_RUN_SERVICE: "jazzy-mcp-server"
 
 jobs:
   test:
-    name: Build & Test All 10 MCP Tools
+    name: "Build & Test All 10 MCP Tools"
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: "Checkout repository"
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22
+      - name: "Setup Node.js 22"
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
-          cache: 'npm'
+          node-version: "22"
+          cache: "npm"
 
-      - name: Install dependencies
+      - name: "Install dependencies"
         run: npm ci
 
-      - name: Typecheck & Build
+      - name: "Typecheck & Build"
         run: |
           npm run typecheck
           npm run build
 
-      - name: Run full automated tests
+      - name: "Run full automated tests"
         run: npm test
 
   deploy-cloud-run:
-    name: Deploy to Google Cloud Run ($0 Free Tier)
+    name: "Deploy to Google Cloud Run ($0 Free Tier)"
     needs: test
     runs-on: ubuntu-latest
     outputs:
       service_url: ${{ steps.deploy.outputs.service_url }}
       mcp_url: ${{ steps.deploy.outputs.mcp_url }}
     steps:
-      - name: Checkout repository
+      - name: "Checkout repository"
         uses: actions/checkout@v4
 
-      - name: Verify GCP deployment configuration
+      - name: "Detect GCP authentication mode"
+        id: auth_mode
         env:
           GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
           GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
@@ -62,38 +64,40 @@ jobs:
           GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
         run: |
           if [ -z "$GCP_PROJECT_ID" ]; then
-            echo "::error::Missing repository secret GCP_PROJECT_ID (your Firebase / Google Cloud Project ID)."
+            echo "::error::Missing repository secret GCP_PROJECT_ID (your Google Cloud Project ID)."
             exit 1
           fi
-          if [ -z "$GCP_SA_KEY" ] && { [ -z "$GCP_WIF_PROVIDER" ] || [ -z "$GCP_SERVICE_ACCOUNT" ]; }; then
-            echo "::error::Configure either GCP_SA_KEY (JSON service account key) or Workload Identity Federation (GCP_WIF_PROVIDER + GCP_SERVICE_ACCOUNT)."
+          if [ -n "$GCP_WIF_PROVIDER" ] && [ -n "$GCP_SERVICE_ACCOUNT" ]; then
+            echo "mode=wif" >> "$GITHUB_OUTPUT"
+          elif [ -n "$GCP_SA_KEY" ]; then
+            echo "mode=sa_key" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Configure either GCP_SA_KEY or Workload Identity Federation (GCP_WIF_PROVIDER + GCP_SERVICE_ACCOUNT)."
             exit 1
           fi
 
-      - name: Authenticate to Google Cloud (Workload Identity Federation)
-        if: ${{ secrets.GCP_WIF_PROVIDER != '' && secrets.GCP_SERVICE_ACCOUNT != '' }}
+      - name: "Authenticate to Google Cloud (Workload Identity Federation)"
+        if: steps.auth_mode.outputs.mode == 'wif'
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
           service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
 
-      - name: Authenticate to Google Cloud (Service Account Key)
-        if: ${{ secrets.GCP_WIF_PROVIDER == '' && secrets.GCP_SA_KEY != '' }}
+      - name: "Authenticate to Google Cloud (Service Account Key)"
+        if: steps.auth_mode.outputs.mode == 'sa_key'
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
 
-      - name: Set up Cloud SDK
+      - name: "Set up Cloud SDK"
         uses: google-github-actions/setup-gcloud@v2
         with:
           project_id: ${{ secrets.GCP_PROJECT_ID }}
 
-      - name: Ensure Artifact Registry repo & 1-day auto-cleanup policy (<0.5 GB $0 free tier)
+      - name: "Ensure Artifact Registry repo & 1-day auto-cleanup policy (<0.5 GB $0 free tier)"
         env:
           PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
         run: |
-          gcloud services enable run.googleapis.com artifactregistry.googleapis.com --project="$PROJECT_ID" || true
-
           if ! gcloud artifacts repositories describe "$AR_REPOSITORY" \
             --location="$GCP_REGION" \
             --project="$PROJECT_ID" >/dev/null 2>&1; then
@@ -104,17 +108,16 @@ jobs:
               --project="$PROJECT_ID"
           fi
 
-          # Auto-delete old build images after 1 day (86400s), keeping only the active latest image
           gcloud artifacts repositories set-cleanup-policies "$AR_REPOSITORY" \
             --location="$GCP_REGION" \
             --project="$PROJECT_ID" \
             --policy=infra/artifact-registry-cleanup-policy.json \
             --no-dry-run
 
-      - name: Configure Docker for Artifact Registry
+      - name: "Configure Docker for Artifact Registry"
         run: gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
 
-      - name: Build & Push slim Alpine container image
+      - name: "Build & Push slim Alpine container image directly on runner"
         env:
           PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
         run: |
@@ -125,7 +128,7 @@ jobs:
           docker push "${IMAGE}:latest"
           echo "IMAGE_REF=${IMAGE}:${TAG}" >> "$GITHUB_ENV"
 
-      - name: Deploy Cloud Run service with strict $0 free-tier limits
+      - name: "Deploy Cloud Run service with strict $0 free-tier limits"
         id: deploy
         env:
           PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
@@ -163,7 +166,7 @@ jobs:
           echo "Live Cloud Run URL: ${SERVICE_URL}"
           echo "Live MCP Streamable HTTP Endpoint: ${MCP_URL}"
 
-      - name: Live Smoke Test (/healthz + MCP tools/list)
+      - name: "Live Smoke Test (/healthz + MCP tools/list)"
         env:
           SERVICE_URL: ${{ steps.deploy.outputs.service_url }}
         run: |
@@ -177,38 +180,49 @@ jobs:
           test "$TOOLS_COUNT" -eq 10
 
   publish-mcp-registry:
-    name: Auto-Publish to Official MCP Registry (-> Glama.ai)
+    name: "Auto-Publish to Official MCP Registry (-> Glama.ai)"
     needs: deploy-cloud-run
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: "Checkout repository"
         uses: actions/checkout@v4
 
-      - name: Install mcp-publisher CLI
+      - name: "Install mcp-publisher CLI"
         run: |
           curl -sSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" \
             | tar -xz mcp-publisher
           chmod +x ./mcp-publisher
 
-      - name: Stamp live Cloud Run MCP URL & release version into server.json
+      - name: "Stamp live Cloud Run MCP URL & unique semver into server.json"
         env:
           MCP_URL: ${{ needs.deploy-cloud-run.outputs.mcp_url }}
           RUN_NUMBER: ${{ github.run_number }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
-          jq --arg url "$MCP_URL" --arg ver "1.0.${RUN_NUMBER}" \
+          if [ "$RUN_ATTEMPT" -gt 1 ]; then
+            VERSION="1.0.${RUN_NUMBER}-r${RUN_ATTEMPT}"
+          else
+            VERSION="1.0.${RUN_NUMBER}"
+          fi
+
+          jq --arg url "$MCP_URL" --arg ver "$VERSION" \
             '.version = $ver | .remotes[0].url = $url' \
             server.json > server.tmp.json
           mv server.tmp.json server.json
+
+          DESC_LEN=$(jq -r '.description | length' server.json)
+          echo "server.json description length: ${DESC_LEN} chars (limit: 100)"
+          test "$DESC_LEN" -le 100
           cat server.json
 
-      - name: Validate server.json
+      - name: "Validate server.json"
         run: ./mcp-publisher validate server.json
 
-      - name: Authenticate via GitHub OIDC & Publish to Official MCP Registry
+      - name: "Authenticate via GitHub OIDC & Publish to Official MCP Registry"
         run: |
           ./mcp-publisher login github-oidc
           ./mcp-publisher publish
 
-      - name: Verify live Official MCP Registry listing
+      - name: "Verify live Official MCP Registry listing"
         run: |
-          curl -fsSL "https://registry.modelcontextprotocol.io/v0/servers?search=io.github.JazzyMgmt/jazzy-mcp-server" | jq .
+          curl -fsSL "https://registry.modelcontextprotocol.io/v0.1/servers?search=jazzy-mcp-server" | jq .
