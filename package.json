@@ -1,7 +1,7 @@
 {
   "name": "jazzy-mcp-server",
-  "version": "1.0.0",
-  "description": "Read-only remote MCP server for Jazzy Management LLC calculators and PurrTrack holistic feline tools.",
+  "version": "1.1.0",
+  "description": "Read-only remote MCP server for Jazzy Management LLC calculators, JazzyBooks 2026 tax/mixed-card tools, and PurrTrack holistic feline tools.",
   "mcpName": "io.github.JazzyMgmt/jazzy-mcp-server",
   "type": "module",
   "license": "MIT",

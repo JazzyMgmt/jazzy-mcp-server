@@ -20,7 +20,7 @@ const MOCK_VAULT_RESPONSE = {
   pagination: { nextPage: false },
 };
 
-describe('End-to-End Stateless Streamable HTTP MCP Server (All 9 Tools)', () => {
+describe('End-to-End Stateless Streamable HTTP MCP Server (All 12 Tools)', () => {
   const mockFetch = vi.fn(async () => {
     return new Response(JSON.stringify(MOCK_VAULT_RESPONSE), {
       status: 200,
@@ -65,14 +65,26 @@ describe('End-to-End Stateless Streamable HTTP MCP Server (All 9 Tools)', () => 
   it('serves /healthz, discovery card, and rejects non-POST on /mcp with 405', async () => {
     const health = await fetch(`${baseUrl}/healthz`).then((r) => r.json() as Promise<any>);
     expect(health.status).toBe('ok');
-    expect(health.toolCount).toBe(10);
+    expect(health.version).toBe('1.1.0');
+    expect(health.toolCount).toBe(12);
     expect(health.mode).toBe('stateless-read-only');
 
     const card = await fetch(`${baseUrl}/.well-known/mcp/server-card.json`).then(
       (r) => r.json() as Promise<any>,
     );
     expect(card.name).toBe('io.github.JazzyMgmt/jazzy-mcp-server');
-    expect(card.brands.jazzyManagement.tools).toHaveLength(7);
+    expect(card.version).toBe('1.1.0');
+    expect(card.brands.jazzyManagement.tools).toHaveLength(9);
+    expect(card.brands.jazzyManagement.jazzyBooksUrl).toBe('https://books.jazzymgmt.com');
+    expect(card.brands.jazzyManagement.jazzyBooksAmazonSplitterUrl).toBe(
+      'https://books.jazzymgmt.com/amazon-splitter',
+    );
+    expect(card.brands.jazzyManagement.jazzyBooksResourcesUrl).toBe(
+      'https://books.jazzymgmt.com/resources',
+    );
+    expect(card.brands.jazzyManagement.jazzyBooksIconUrl).toBe(
+      'https://books.jazzymgmt.com/logo-mark-512.png',
+    );
     expect(card.brands.purrTrack.tools).toHaveLength(3);
     expect(card.brands.purrTrack.petExpenseTrackerUrl).toBe('https://pet-expenses.mypurrtrack.com');
 
@@ -109,17 +121,18 @@ describe('End-to-End Stateless Streamable HTTP MCP Server (All 9 Tools)', () => 
     expect(svgHead.headers.get('content-type')).toContain('image/svg+xml');
   });
 
-  it('completes MCP initialize and lists all 10 read-only tools', async () => {
+  it('completes MCP initialize and lists all 12 read-only tools', async () => {
     const init = await mcpRpc('initialize', {
       protocolVersion: '2025-03-26',
       capabilities: {},
-      clientInfo: { name: 'vitest-client', version: '1.0.0' },
+      clientInfo: { name: 'vitest-client', version: '1.1.0' },
     });
     expect(init.result.serverInfo.name).toBe('io.github.JazzyMgmt/jazzy-mcp-server');
+    expect(init.result.serverInfo.version).toBe('1.1.0');
 
     const listed = await mcpRpc('tools/list', {}, 2);
     const tools: any[] = listed.result.tools;
-    expect(tools).toHaveLength(10);
+    expect(tools).toHaveLength(12);
 
     for (const tool of tools) {
       expect(tool.annotations?.readOnlyHint).toBe(true);
@@ -127,7 +140,7 @@ describe('End-to-End Stateless Streamable HTTP MCP Server (All 9 Tools)', () => 
     }
   });
 
-  it('executes all 10 MCP tools cleanly over Streamable HTTP', async () => {
+  it('executes all 12 MCP tools cleanly over Streamable HTTP', async () => {
     const calls: Array<{ name: string; arguments: Record<string, unknown>; assert: (data: any) => void }> = [
       {
         name: 'jazzy_billable_hour_leakage',
@@ -245,6 +258,52 @@ describe('End-to-End Stateless Streamable HTTP MCP Server (All 9 Tools)', () => 
           expect(d.actionLinks.savePrivateLedgerAndExportPdf.url).toBe(
             'https://pet-expenses.mypurrtrack.com',
           );
+        },
+      },
+      {
+        name: 'jazzybooks_amazon_mixed_card_splitter',
+        arguments: {
+          isCardStatementReconciled: true,
+          giftCardApplied: 25,
+          items: [
+            { description: 'Printer Toner', amount: 60, category: 'Office Supplies', allocation: 'business' },
+            { description: 'Rental Smart Lock', amount: 100, category: 'Repairs', allocation: 'cross_entity', targetEntity: 'Rental LLC' },
+            { description: 'HSA Blood Pressure Cuff', amount: 40, category: 'Medical / OTC Supplies', allocation: 'side_list_medical' },
+          ],
+        },
+        assert: (d) => {
+          expect(d.totals.grossOrderTotal).toBe(200);
+          expect(d.totals.netCardCharge).toBe(175);
+          expect(d.journalReclassification.cardBalanceChange).toBe(0);
+          expect(d.journalReclassification.isBalanced).toBe(true);
+          expect(d.actionLinks.freeZeroLoginBrowserTool.url).toBe(
+            'https://books.jazzymgmt.com/amazon-splitter',
+          );
+        },
+      },
+      {
+        name: 'jazzybooks_2026_schedule_c_and_1040_estimator',
+        arguments: {
+          entityType: 'sole_prop_no_llc',
+          filingStatus: 'married_filing_jointly',
+          deductionMethod: 'standard',
+          estimatedAgi: 100000,
+          grossReceipts: 95000,
+          expenses: [
+            { category: 'Software', amount: 2400 },
+            { category: 'Business Meals', amount: 800 },
+            { category: 'Political Contributions', amount: 300 },
+          ],
+          mileage2026: { h1BusinessMiles: 1000, h2BusinessMiles: 1000 },
+          personal1040SideLists: { medicalOutOfPocket: 9000, cashCharity501c3: 2200 },
+        },
+        assert: (d) => {
+          expect(d.mileage2026.totalBusinessMileageDeduction).toBe(1485); // 725 + 760
+          expect(d.scheduleC.line28TotalExpenses).toBe(4285); // 2400 + 400 + 1485
+          expect(d.nonDeductibleExclusions.totalExcludedAmount).toBe(700); // 300 political + 400 meals 50%
+          expect(d.personal1040SideLists.medicalDeductionAnalysis.deductibleMedicalAboveFloor).toBe(1500); // 9000 - 7500
+          expect(d.personal1040SideLists.charity2026Analysis.activeEstimatedCharityDeduction).toBe(2000);
+          expect(d.actionLinks.resources.url).toBe('https://books.jazzymgmt.com/resources');
         },
       },
     ];

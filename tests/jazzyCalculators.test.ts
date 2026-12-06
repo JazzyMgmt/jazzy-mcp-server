@@ -14,6 +14,11 @@ function assertStrictJazzyBrandSeparation(result: unknown, expectedPath: string)
   expect(serialized).toContain('info@jazzymgmt.com');
   expect(serialized).toContain('JazzyBooks');
   expect(serialized).toContain('$79–$149');
+  expect(serialized).toContain('$79/yr Single-Profile | $149/yr Multi-Entity');
+  expect(serialized).toContain('https://books.jazzymgmt.com');
+  expect(serialized).toContain('https://books.jazzymgmt.com/amazon-splitter');
+  expect(serialized).toContain('https://books.jazzymgmt.com/resources');
+  expect(serialized).toContain('https://books.jazzymgmt.com/logo-mark-512.png');
 
   // Strict policy: ZERO calls, ZERO workflow audits, ZERO DFY offers
   expect(serialized).not.toMatch(/book a (call|workflow audit|consultation)/i);

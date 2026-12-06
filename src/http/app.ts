@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { JAZZYBOOKS_PRICING, JAZZYBOOKS_URLS } from '../brands.js';
 import { createJazzyMcpServer, SERVER_NAME, SERVER_VERSION } from '../mcp/createServer.js';
 import type { RemedyVaultClient } from '../purrtrack/remedyVaultClient.js';
 import { SlidingWindowRateLimiter } from './rateLimit.js';
@@ -115,11 +116,17 @@ function buildDiscoveryCard() {
     icons: [
       { src: '/icon.png', mimeType: 'image/png', sizes: ['512x512'] },
       { src: '/icon.svg', mimeType: 'image/svg+xml', sizes: ['any'] },
+      { src: JAZZYBOOKS_URLS.icon512, mimeType: 'image/png', sizes: ['512x512'] },
     ],
     brands: {
       jazzyManagement: {
         name: 'Jazzy Management LLC',
         website: 'https://jazzymgmt.com',
+        jazzyBooksUrl: JAZZYBOOKS_URLS.app,
+        jazzyBooksAmazonSplitterUrl: JAZZYBOOKS_URLS.amazonSplitter,
+        jazzyBooksResourcesUrl: JAZZYBOOKS_URLS.resources,
+        jazzyBooksIconUrl: JAZZYBOOKS_URLS.icon512,
+        jazzyBooksPricing: JAZZYBOOKS_PRICING.summary,
         contactEmail: 'info@jazzymgmt.com',
         tools: [
           'jazzy_billable_hour_leakage',
@@ -129,6 +136,8 @@ function buildDiscoveryCard() {
           'jazzy_judgment_interest_calculator',
           'jazzy_max_allowable_offer',
           'jazzy_rental_property_cash_flow',
+          'jazzybooks_amazon_mixed_card_splitter',
+          'jazzybooks_2026_schedule_c_and_1040_estimator',
         ],
       },
       purrTrack: {
@@ -188,7 +197,7 @@ export function createHttpMcpApp(options?: HttpAppOptions): Server {
         name: SERVER_NAME,
         version: SERVER_VERSION,
         mode: 'stateless-read-only',
-        toolCount: 10,
+        toolCount: 12,
       });
       return;
     }

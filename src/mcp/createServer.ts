@@ -1,5 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { JAZZYBOOKS_URLS } from '../brands.js';
+import { calculateAmazonMixedCardSplit } from '../calculators/amazonMixedCardSplitter.js';
 import { calculateBillableHourLeakage } from '../calculators/billableHourLeakage.js';
 import { calculateBrrrr } from '../calculators/brrrr.js';
 import { calculateIntakeConversion } from '../calculators/intakeConversion.js';
@@ -7,13 +9,14 @@ import { calculateIoltaReconciliation } from '../calculators/ioltaReconciliation
 import { calculateJudgmentInterest } from '../calculators/judgmentInterest.js';
 import { calculateMaxAllowableOffer } from '../calculators/maxAllowableOffer.js';
 import { calculateRentalCashFlow } from '../calculators/rentalCashFlow.js';
+import { calculate2026ScheduleCAnd1040 } from '../calculators/scheduleCAnd1040Estimator.js';
 import { calculateMultiCatCalories } from '../purrtrack/calorieCalculator.js';
 import { calculatePetExpenses } from '../purrtrack/petExpenseCalculator.js';
 import { defaultRemedyVaultClient, type RemedyVaultClient } from '../purrtrack/remedyVaultClient.js';
 import { lookupRemedyVault } from '../purrtrack/remedyVaultLookup.js';
 
 export const SERVER_NAME = 'io.github.JazzyMgmt/jazzy-mcp-server';
-export const SERVER_VERSION = '1.0.0';
+export const SERVER_VERSION = '1.1.0';
 
 const READ_ONLY_LOCAL_ANNOTATIONS = {
   readOnlyHint: true,
@@ -528,6 +531,344 @@ export function createJazzyMcpServer(options?: CreateServerOptions): McpServer {
     },
     async (args) => {
       const result = calculatePetExpenses(args);
+      return jsonToolResponse(result);
+    },
+  );
+
+  // =========================================================================
+  // BRAND A (JazzyBooks): 2 Live December 2026 Deterministic Bookkeeping &
+  // 2026 IRS Tax Prep Tools — $79/yr Single-Profile | $149/yr Multi-Entity
+  // Zero Plaid/credentials, zero database writes, zero calls/DFY
+  // =========================================================================
+
+  // Tool 11: JazzyBooks Amazon & Mixed Credit-Card Splitter
+  server.registerTool(
+    'jazzybooks_amazon_mixed_card_splitter',
+    {
+      title: 'JazzyBooks — Amazon & Mixed Credit-Card Order Splitter ($0.00 Card Balance Change)',
+      description:
+        'Deterministically splits mixed credit-card and Amazon order items into penny-exact Business Expenses, Cross-Entity intercompany splits, Personal/Owner Draw, Partial Gift-Card offsets, $0.00 Card Balance Change journal reclassification entries (for already-reconciled card statements), and 2026 Personal 1040 Side-List subtotals. Returns direct links to the Free Zero-Login 75-Row Browser Tool (https://books.jazzymgmt.com/amazon-splitter) and Full JazzyBooks (https://books.jazzymgmt.com).',
+      inputSchema: {
+        items: z
+          .array(
+            z.object({
+              description: z
+                .string()
+                .min(1)
+                .max(200)
+                .describe('Item description (e.g., "Brother Laser Printer Toner", "Omron Blood Pressure Monitor").'),
+              amount: z
+                .number()
+                .positive()
+                .describe('Gross item total in USD including proportional tax/shipping (e.g., 84.99).'),
+              category: z
+                .string()
+                .max(100)
+                .optional()
+                .describe(
+                  'Optional category label (e.g., "Office Supplies", "Software", "Owner Draw", "Medical / OTC Supplies", "Charity — Cash (501c3)", "Political — Merch (Non-Deductible)").',
+                ),
+              allocation: z
+                .enum([
+                  'business',
+                  'cross_entity',
+                  'personal',
+                  'side_list_medical',
+                  'side_list_charity_cash',
+                  'side_list_charity_items',
+                  'side_list_non_deductible',
+                  'side_list_other',
+                ])
+                .optional()
+                .describe(
+                  'Optional explicit bucket flag (inferred cleanly from category/targetEntity if omitted).',
+                ),
+              targetEntity: z
+                .string()
+                .max(80)
+                .optional()
+                .describe(
+                  'Optional secondary entity name for cross-entity intercompany splits (e.g., "Oakwood Rentals LLC").',
+                ),
+              giftCardApplied: z
+                .number()
+                .min(0)
+                .optional()
+                .describe('Optional item-specific partial gift-card amount applied in USD.'),
+            }),
+          )
+          .min(1)
+          .max(200)
+          .describe('Mixed credit-card or Amazon order items to split deterministically to the penny.'),
+        giftCardApplied: z
+          .number()
+          .min(0)
+          .default(0)
+          .describe(
+            'Optional order-level partial Amazon Gift Card / promo balance applied in USD (apportioned penny-exact across items).',
+          ),
+        isCardStatementReconciled: z
+          .boolean()
+          .default(true)
+          .describe(
+            'Whether the credit card statement containing the charge is already reconciled (default true: activates $0.00 Card Balance Change reclassification mode).',
+          ),
+        primaryEntityName: z
+          .string()
+          .max(80)
+          .optional()
+          .describe('Optional paying business entity name (default "Primary Business").'),
+        cardAccountName: z
+          .string()
+          .max(80)
+          .optional()
+          .describe('Optional credit card account name (default "Mixed Business/Personal Credit Card").'),
+        reconciledSuspenseAccount: z
+          .string()
+          .max(100)
+          .optional()
+          .describe(
+            'Optional clearing/suspense account credited in $0.00 Card Balance Change mode (default "Uncategorized Card Charges (Reclassification Offset)").',
+          ),
+        orderId: z
+          .string()
+          .max(60)
+          .optional()
+          .describe('Optional Amazon Order ID or statement reference.'),
+        orderDate: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD format')
+          .optional()
+          .describe('Optional order or charge date in YYYY-MM-DD format.'),
+      },
+      annotations: READ_ONLY_LOCAL_ANNOTATIONS,
+      _meta: { icon: JAZZYBOOKS_URLS.icon512 },
+    },
+    async (args) => {
+      try {
+        const result = calculateAmazonMixedCardSplit(args);
+        return jsonToolResponse(result);
+      } catch (err) {
+        return errorToolResponse(
+          err instanceof Error ? err.message : 'Unable to split mixed card order items',
+        );
+      }
+    },
+  );
+
+  // Tool 12: JazzyBooks 2026 IRS Schedule C & Personal 1040 Side-List Estimator
+  server.registerTool(
+    'jazzybooks_2026_schedule_c_and_1040_estimator',
+    {
+      title: 'JazzyBooks — 2026 IRS Schedule C (Lines 8–27b) & Personal 1040 Side-List Estimator',
+      description:
+        'Deterministically maps categorized revenues/expenses, 2026 IRS split-year business mileage ($0.725/mi Jan–Jun H1 & $0.76/mi Jul–Dec H2), non-deductible exclusions (e.g., Political Contributions & 50% nondeductible meals), and 2026 Personal 1040 Side-Lists (Medical > 7.5% AGI threshold + permanent 2026 IRS $1,000 Single / $2,000 MFJ Standard Deduction Cash Charity rule) into exact 2026 Schedule C (Lines 8–27b) totals for Single-Member LLCs and non-LLC Sole Proprietors (https://books.jazzymgmt.com).',
+      inputSchema: {
+        entityType: z
+          .enum(['single_member_llc', 'sole_prop_no_llc'])
+          .default('sole_prop_no_llc')
+          .describe(
+            'Entity profile: "single_member_llc" or "sole_prop_no_llc" (no LLC required to file Schedule C).',
+          ),
+        filingStatus: z
+          .enum([
+            'single',
+            'married_filing_jointly',
+            'married_filing_separately',
+            'head_of_household',
+          ])
+          .default('single')
+          .describe(
+            '2026 Form 1040 filing status (sets the permanent 2026 Standard Deduction Cash Charity cap: $1,000 Single / $2,000 MFJ).',
+          ),
+        deductionMethod: z
+          .enum(['standard', 'itemized'])
+          .default('standard')
+          .describe(
+            '2026 Form 1040 deduction method ("standard" applies $1k/$2k cash charity rule; "itemized" applies 0.5% AGI charity floor).',
+          ),
+        estimatedAgi: z
+          .number()
+          .min(0)
+          .optional()
+          .describe(
+            'Optional estimated 2026 Adjusted Gross Income (AGI) in USD for the 7.5% Medical floor and 0.5% itemized charity floor (defaults to Schedule C Net Profit if omitted).',
+          ),
+        grossReceipts: z
+          .number()
+          .min(0)
+          .optional()
+          .describe('Optional Schedule C Line 1 gross receipts/sales in USD (added to revenues array).'),
+        returnsAndAllowances: z
+          .number()
+          .min(0)
+          .default(0)
+          .describe('Optional Schedule C Line 2 returns and allowances in USD.'),
+        costOfGoodsSold: z
+          .number()
+          .min(0)
+          .default(0)
+          .describe('Optional Schedule C Line 4 Cost of Goods Sold (COGS) in USD.'),
+        otherBusinessIncome: z
+          .number()
+          .min(0)
+          .optional()
+          .describe('Optional Schedule C Line 6 other business income (e.g., cashback/grants) in USD.'),
+        revenues: z
+          .array(
+            z.object({
+              description: z.string().max(160).optional().describe('Revenue description.'),
+              category: z.string().max(100).optional().describe('Revenue category.'),
+              amount: z.number().min(0).describe('Revenue amount in USD.'),
+              scheduleCLine: z
+                .enum(['line_1', 'line_6'])
+                .optional()
+                .describe('Optional explicit Schedule C income line (line_1 or line_6).'),
+            }),
+          )
+          .max(200)
+          .optional()
+          .describe('Optional categorized business revenue entries.'),
+        expenses: z
+          .array(
+            z.object({
+              description: z.string().max(160).optional().describe('Expense description.'),
+              category: z
+                .string()
+                .min(1)
+                .max(100)
+                .describe(
+                  'Expense category (e.g., "Advertising", "Contract Labor", "Office Supplies", "Software", "Business Meals", "Political Contributions").',
+                ),
+              amount: z.number().min(0).describe('Gross expense amount in USD (50% statutory limit auto-applied to Business Meals Line 24b).'),
+              scheduleCLine: z
+                .enum([
+                  'line_8',
+                  'line_9',
+                  'line_10',
+                  'line_11',
+                  'line_12',
+                  'line_13',
+                  'line_14',
+                  'line_15',
+                  'line_16a',
+                  'line_16b',
+                  'line_17',
+                  'line_18',
+                  'line_19',
+                  'line_20a',
+                  'line_20b',
+                  'line_21',
+                  'line_22',
+                  'line_23',
+                  'line_24a',
+                  'line_24b',
+                  'line_25',
+                  'line_26',
+                  'line_27a',
+                  'line_27b',
+                  'non_deductible',
+                ])
+                .optional()
+                .describe('Optional explicit Schedule C line override (Lines 8–27b) or non_deductible.'),
+              isNonDeductible: z
+                .boolean()
+                .optional()
+                .describe('Set true to force exclusion from Schedule C.'),
+            }),
+          )
+          .max(250)
+          .optional()
+          .describe('Categorized business expense items mapped deterministically into Schedule C Lines 8–27b.'),
+        mileage2026: z
+          .object({
+            h1BusinessMiles: z
+              .number()
+              .min(0)
+              .default(0)
+              .describe('Business miles driven Jan 1 – Jun 30, 2026 (2026 IRS H1 rate: $0.725/mile).'),
+            h2BusinessMiles: z
+              .number()
+              .min(0)
+              .default(0)
+              .describe('Business miles driven Jul 1 – Dec 31, 2026 (2026 IRS H2 rate: $0.76/mile).'),
+            medicalMilesH1: z
+              .number()
+              .min(0)
+              .default(0)
+              .describe('Optional medical miles driven Jan 1 – Jun 30, 2026 ($0.205/mile).'),
+            medicalMilesH2: z
+              .number()
+              .min(0)
+              .default(0)
+              .describe('Optional medical miles driven Jul 1 – Dec 31, 2026 ($0.235/mile).'),
+            charitableMiles: z
+              .number()
+              .min(0)
+              .default(0)
+              .describe('Optional charitable service miles driven in 2026 ($0.14/mile).'),
+          })
+          .optional()
+          .describe('Optional 2026 split-year IRS standard mileage inputs.'),
+        nonDeductibleItems: z
+          .array(
+            z.object({
+              description: z.string().min(1).max(160).describe('Non-deductible item description.'),
+              category: z.string().max(100).optional().describe('Category (e.g., "Political Contributions", "Owner Draw").'),
+              amount: z.number().min(0).describe('Excluded amount in USD.'),
+            }),
+          )
+          .max(100)
+          .optional()
+          .describe('Optional explicit non-deductible exclusions tracked outside Schedule C.'),
+        homeOfficeDeduction: z
+          .number()
+          .min(0)
+          .default(0)
+          .describe('Optional Schedule C Line 30 Form 8829 / Simplified Home Office deduction in USD.'),
+        personal1040SideLists: z
+          .object({
+            medicalOutOfPocket: z
+              .number()
+              .min(0)
+              .default(0)
+              .describe('Qualified out-of-pocket medical/dental/vision expenses in USD (tested against 7.5% AGI threshold).'),
+            cashCharity501c3: z
+              .number()
+              .min(0)
+              .default(0)
+              .describe(
+                'Qualifying 2026 cash/check/card donations to 501(c)(3) public charities in USD (eligible for permanent $1,000 Single / $2,000 MFJ Standard Deduction rule).',
+              ),
+            donatedItemsThriftValue: z
+              .number()
+              .min(0)
+              .default(0)
+              .describe('Non-cash donated goods thrift value in USD (Schedule A itemizers only).'),
+            politicalContributions: z
+              .number()
+              .min(0)
+              .default(0)
+              .describe('Political contributions or campaign merch in USD (tracked for awareness; $0.00 deductible).'),
+            personalGiftsOrCrowdfunding: z
+              .number()
+              .min(0)
+              .default(0)
+              .describe('Personal gifts or individual crowdfunding in USD ($0.00 deductible).'),
+            saltAndPropertyTax: z
+              .number()
+              .min(0)
+              .default(0)
+              .describe('Optional state/local & property taxes tracked on Personal 1040 Side-List in USD.'),
+          })
+          .optional()
+          .describe('Optional 2026 Personal 1040 Side-List totals ($0.00 Schedule C business book impact).'),
+      },
+      annotations: READ_ONLY_LOCAL_ANNOTATIONS,
+      _meta: { icon: JAZZYBOOKS_URLS.icon512 },
+    },
+    async (args) => {
+      const result = calculate2026ScheduleCAnd1040(args);
       return jsonToolResponse(result);
     },
   );

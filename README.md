@@ -4,12 +4,16 @@ Stateless, read-only **Streamable HTTP** Model Context Protocol (MCP) server bui
 
 ## Strict Brand Separation
 
-### Brand A — Jazzy Management LLC
-- **Website**: https://jazzymgmt.com
+### Brand A — Jazzy Management LLC & JazzyBooks
+- **Company Website**: https://jazzymgmt.com
+- **JazzyBooks App**: https://books.jazzymgmt.com (75-entry free trial; `$79/yr` Single-Profile | `$149/yr` Multi-Entity Annual Pass)
+- **Free Amazon & Mixed-Card Splitter**: https://books.jazzymgmt.com/amazon-splitter (Free zero-login 75-row browser tool)
+- **JazzyBooks 2026 Tax Resources**: https://books.jazzymgmt.com/resources
+- **JazzyBooks Icon**: https://books.jazzymgmt.com/logo-mark-512.png
 - **Contact**: `info@jazzymgmt.com`
-- **Model**: Self-serve calculators & JazzyBooks self-serve passes ($79–$149). Zero calls, zero consultations, zero DFY retainers.
+- **Model**: Self-serve calculators & JazzyBooks self-serve passes (`$79/yr` Single-Profile | `$149/yr` Multi-Entity; `$79–$149`). Zero Plaid/bank passwords, zero calls, zero consultations, zero DFY retainers.
 
-| # | Tool Name | Live Source Formula |
+| # | Tool Name | Live Source Formula / Capability |
 |---|---|---|
 | 1 | `jazzy_billable_hour_leakage` | `rate * hoursPerWeek * employees * 50` ([calculator](https://jazzymgmt.com/billable-hour-leakage-calculator)) |
 | 2 | `jazzy_brrrr_calculator` | `totalInvested = purchase + rehab`; `newLoan = arv * (ltv / 100)`; `cashLeft = totalInvested - newLoan` ([calculator](https://jazzymgmt.com/brrrr-calculator)) |
@@ -18,6 +22,8 @@ Stateless, read-only **Streamable HTTP** Model Context Protocol (MCP) server bui
 | 5 | `jazzy_judgment_interest_calculator` | `perDiem = (principal * rate%) / 365`; `totalInterest = perDiem * days` ([calculator](https://jazzymgmt.com/judgment-interest-calculator)) |
 | 6 | `jazzy_max_allowable_offer` | `(arv * rule%) - repairs` (default 70% rule) ([calculator](https://jazzymgmt.com/max-allowable-offer-calculator)) |
 | 7 | `jazzy_rental_property_cash_flow` | `EGI = rent * (1 - vacancy%)`; `monthlyNOI = EGI - expenses`; `cashFlow = monthlyNOI - mortgage` ([calculator](https://jazzymgmt.com/rental-property-cash-flow-calculator)) |
+| 11 | `jazzybooks_amazon_mixed_card_splitter` | Penny-exact mixed credit-card / Amazon order splitter with Business Expenses, Cross-Entity intercompany mirroring, Personal/Owner Draw, Partial Gift-Card offsets, `$0.00 Card Balance Change` reconciled journal reclassification, and 2026 Personal 1040 Side-Lists ([free browser tool](https://books.jazzymgmt.com/amazon-splitter)) |
+| 12 | `jazzybooks_2026_schedule_c_and_1040_estimator` | Deterministic 2026 IRS Schedule C (`Lines 8–27b`) estimator for LLCs & non-LLC Sole Proprietors with 2026 split-year business mileage (`$0.725/mi` H1 / `$0.76/mi` H2), non-deductible exclusions (Political Contributions, 50% meals), Medical > 7.5% AGI floor, and permanent 2026 `$1,000` Single / `$2,000` MFJ Standard Deduction Cash Charity rule ([JazzyBooks](https://books.jazzymgmt.com) · [resources](https://books.jazzymgmt.com/resources)) |
 
 ### Brand B — PurrTrack Holistic Feline
 - **Web App**: https://app.mypurrtrack.com ($0 7-day free trial → $4.99/mo or $39/yr)
@@ -69,9 +75,9 @@ curl -s -X POST http://127.0.0.1:8080/mcp \
 ## Automated Cloud Run Deploy & Official MCP Registry Publish
 
 On every push to `main`, `.github/workflows/deploy-and-publish.yml`:
-1. Runs typecheck, build, and all 10 tool tests.
+1. Runs typecheck, build, and all 12 tool tests.
 2. Applies `infra/artifact-registry-cleanup-policy.json` (1-day auto-delete), builds the slim Alpine image, deploys to Cloud Run (`us-central1`), and runs a live smoke test.
-3. Stamps the live `/mcp` URL into `server.json`, validates it, logs in via **GitHub OIDC** (`mcp-publisher login github-oidc`), and publishes `io.github.JazzyMgmt/jazzy-mcp-server` to the Official MCP Registry (automatically syndicated to Glama.ai).
+3. Stamps the live `/mcp` URL, icons, and unique semver into `server.json`, validates it, logs in via **GitHub OIDC** (`mcp-publisher login github-oidc`), and publishes `io.github.JazzyMgmt/jazzy-mcp-server` to the Official MCP Registry (automatically syndicated to Glama.ai).
 
 ### Required GitHub Repository Secrets (One-Time Setup)
 - `GCP_PROJECT_ID` — your Google Cloud / Firebase project ID

@@ -1,9 +1,9 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.JazzyMgmt/jazzy-mcp-server",
-  "title": "Jazzy Management & PurrTrack Calculators",
-  "description": "Read-only legal/real-estate finance calculators & PurrTrack feline calorie, remedy & budget tools.",
-  "version": "1.0.0",
+  "title": "Jazzy Management, JazzyBooks & PurrTrack Tools",
+  "description": "Read-only JazzyBooks tax/card splitter, legal/RE finance & PurrTrack feline calorie/remedy tools.",
+  "version": "1.1.0",
   "websiteUrl": "https://jazzymgmt.com",
   "icons": [
     {
@@ -18,6 +18,13 @@
       "mimeType": "image/svg+xml",
       "sizes": [
         "any"
+      ]
+    },
+    {
+      "src": "https://books.jazzymgmt.com/logo-mark-512.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "512x512"
       ]
     }
   ],
