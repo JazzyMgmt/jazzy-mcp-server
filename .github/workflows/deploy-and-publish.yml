@@ -21,7 +21,7 @@ env:
 
 jobs:
   test:
-    name: "Build & Test All 12 MCP Tools"
+    name: "Build & Test All 19 MCP Tools"
     runs-on: ubuntu-latest
     steps:
       - name: "Checkout repository"
@@ -179,7 +179,7 @@ jobs:
             -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' \
             | jq '.result.tools | length')
           echo "Verified live MCP tools count: ${TOOLS_COUNT}"
-          test "$TOOLS_COUNT" -eq 12
+          test "$TOOLS_COUNT" -eq 19
 
   publish-mcp-registry:
     name: "Auto-Publish to Official MCP Registry (-> Glama.ai)"

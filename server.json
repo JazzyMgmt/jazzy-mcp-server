@@ -1,9 +1,9 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.JazzyMgmt/jazzy-mcp-server",
-  "title": "Jazzy Management, JazzyBooks & PurrTrack Tools",
-  "description": "Read-only JazzyBooks tax/card splitter, legal/RE finance & PurrTrack feline calorie/remedy tools.",
-  "version": "1.1.0",
+  "title": "Jazzy Management Live Data APIs, JazzyBooks & PurrTrack",
+  "description": "Live SEC, federal contracts, trials, jobs, podcasts, App Store, CSV, JazzyBooks & PurrTrack tools.",
+  "version": "1.2.0",
   "websiteUrl": "https://jazzymgmt.com",
   "icons": [
     {

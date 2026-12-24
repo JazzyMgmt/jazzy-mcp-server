@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { JAZZYBOOKS_PRICING, JAZZYBOOKS_URLS } from '../brands.js';
+import { JAZZY_DATA_API_LINKS, type DataFeedsClient } from '../feeds/dataFeedsClient.js';
 import { createJazzyMcpServer, SERVER_NAME, SERVER_VERSION } from '../mcp/createServer.js';
 import type { RemedyVaultClient } from '../purrtrack/remedyVaultClient.js';
 import { SlidingWindowRateLimiter } from './rateLimit.js';
@@ -14,6 +15,7 @@ export interface HttpAppOptions {
   rateLimitWindowMs?: number;
   maxBodyBytes?: number;
   remedyVaultClient?: RemedyVaultClient;
+  dataFeedsClient?: DataFeedsClient;
 }
 
 const DEFAULT_MAX_BODY_BYTES = 64 * 1024; // 64 KB cap for safety on 256Mi free tier
@@ -127,6 +129,10 @@ function buildDiscoveryCard() {
         jazzyBooksResourcesUrl: JAZZYBOOKS_URLS.resources,
         jazzyBooksIconUrl: JAZZYBOOKS_URLS.icon512,
         jazzyBooksPricing: JAZZYBOOKS_PRICING.summary,
+        apiMarketStoreUrl: JAZZY_DATA_API_LINKS.apiMarketStore,
+        apifyStoreUrl: JAZZY_DATA_API_LINKS.apifyStore,
+        postmanNetworkUrl: JAZZY_DATA_API_LINKS.postmanNetwork,
+        softwarePortfolioUrl: JAZZY_DATA_API_LINKS.softwarePortfolio,
         contactEmail: 'info@jazzymgmt.com',
         tools: [
           'jazzy_billable_hour_leakage',
@@ -138,6 +144,13 @@ function buildDiscoveryCard() {
           'jazzy_rental_property_cash_flow',
           'jazzybooks_amazon_mixed_card_splitter',
           'jazzybooks_2026_schedule_c_and_1040_estimator',
+          'jazzy_sec_edgar_filings',
+          'jazzy_us_gov_contracts_grants',
+          'jazzy_clinical_trials_v2',
+          'jazzy_apple_podcasts_rss',
+          'jazzy_tech_jobs_board',
+          'jazzy_apple_appstore_reviews',
+          'jazzy_bank_csv_reconciler',
         ],
       },
       purrTrack: {
@@ -197,7 +210,7 @@ export function createHttpMcpApp(options?: HttpAppOptions): Server {
         name: SERVER_NAME,
         version: SERVER_VERSION,
         mode: 'stateless-read-only',
-        toolCount: 12,
+        toolCount: 19,
       });
       return;
     }
@@ -269,6 +282,7 @@ export function createHttpMcpApp(options?: HttpAppOptions): Server {
 
       const mcpServer = createJazzyMcpServer({
         remedyVaultClient: options?.remedyVaultClient,
+        dataFeedsClient: options?.dataFeedsClient,
       });
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: undefined,

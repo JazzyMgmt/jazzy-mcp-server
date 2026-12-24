@@ -10,13 +10,14 @@ import { calculateJudgmentInterest } from '../calculators/judgmentInterest.js';
 import { calculateMaxAllowableOffer } from '../calculators/maxAllowableOffer.js';
 import { calculateRentalCashFlow } from '../calculators/rentalCashFlow.js';
 import { calculate2026ScheduleCAnd1040 } from '../calculators/scheduleCAnd1040Estimator.js';
+import { defaultDataFeedsClient, buildFeedLinks, type DataFeedsClient } from '../feeds/dataFeedsClient.js';
 import { calculateMultiCatCalories } from '../purrtrack/calorieCalculator.js';
 import { calculatePetExpenses } from '../purrtrack/petExpenseCalculator.js';
 import { defaultRemedyVaultClient, type RemedyVaultClient } from '../purrtrack/remedyVaultClient.js';
 import { lookupRemedyVault } from '../purrtrack/remedyVaultLookup.js';
 
 export const SERVER_NAME = 'io.github.JazzyMgmt/jazzy-mcp-server';
-export const SERVER_VERSION = '1.1.0';
+export const SERVER_VERSION = '1.2.0';
 
 const READ_ONLY_LOCAL_ANNOTATIONS = {
   readOnlyHint: true,
@@ -57,10 +58,12 @@ function errorToolResponse(message: string) {
 
 export interface CreateServerOptions {
   remedyVaultClient?: RemedyVaultClient;
+  dataFeedsClient?: DataFeedsClient;
 }
 
 export function createJazzyMcpServer(options?: CreateServerOptions): McpServer {
   const remedyVaultClient = options?.remedyVaultClient ?? defaultRemedyVaultClient;
+  const dataFeedsClient = options?.dataFeedsClient ?? defaultDataFeedsClient;
 
   const server = new McpServer(
     {
@@ -870,6 +873,470 @@ export function createJazzyMcpServer(options?: CreateServerOptions): McpServer {
     async (args) => {
       const result = calculate2026ScheduleCAnd1040(args);
       return jsonToolResponse(result);
+    },
+  );
+
+  // =========================================================================
+  // BRAND A (LIVE DATA FEEDS): 7 Public-Data & Financial Automation APIs
+  // Powered by https://jazzymgmt-feeds.cloud.run with safe MCP preview caps
+  // and direct API.market / Apify Store / Postman links for full volume.
+  // =========================================================================
+
+  // Tool 13: SEC EDGAR Company Filings & Form 4 Insider API
+  server.registerTool(
+    'jazzy_sec_edgar_filings',
+    {
+      title: 'Jazzy Management — SEC EDGAR Company Filings & Form 4 Insider Monitor',
+      description:
+        'Queries live SEC EDGAR 10-K, 10-Q, 8-K, S-1, 13F, and Form 4 insider filings by stock ticker, CIK, form type, or full-text search. Read-only preview slice with API.market and Apify Store links for full volume.',
+      inputSchema: {
+        tickers: z
+          .string()
+          .max(120)
+          .default('AAPL,MSFT')
+          .describe('Comma-separated U.S. stock ticker symbols (e.g., "AAPL,MSFT,NVDA").'),
+        ciks: z
+          .string()
+          .max(120)
+          .optional()
+          .describe('Optional comma-separated SEC CIK numbers.'),
+        searchQuery: z
+          .string()
+          .max(160)
+          .optional()
+          .describe('Optional full-text EFTS search query across SEC EDGAR filings.'),
+        formTypes: z
+          .string()
+          .max(80)
+          .default('10-K,10-Q,8-K,4')
+          .describe('Comma-separated SEC form types (e.g., "10-K,10-Q,8-K,4,13F-HR,S-1").'),
+        startDate: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD format')
+          .optional()
+          .describe('Optional start date filter in YYYY-MM-DD format.'),
+        maxResults: z
+          .number()
+          .int()
+          .min(1)
+          .max(15)
+          .default(10)
+          .describe('Maximum filings returned in MCP preview mode (1 to 15).'),
+      },
+      annotations: READ_ONLY_LIVE_JSON_ANNOTATIONS,
+    },
+    async (args) => {
+      try {
+        const data = await dataFeedsClient.getJson('/v1/sec-filings', {
+          tickers: args.tickers,
+          ciks: args.ciks,
+          searchQuery: args.searchQuery,
+          formTypes: args.formTypes,
+          startDate: args.startDate,
+          maxResults: args.maxResults,
+        });
+        return jsonToolResponse({
+          data,
+          marketplaceAndBulkAccess: buildFeedLinks(
+            'sec-edgar-filings-api',
+            'jazzy-sec-edgar-filings-monitor',
+          ),
+        });
+      } catch (err) {
+        return errorToolResponse(err instanceof Error ? err.message : 'SEC EDGAR lookup failed');
+      }
+    },
+  );
+
+  // Tool 14: U.S. Federal Contracts, Awards & Grants API
+  server.registerTool(
+    'jazzy_us_gov_contracts_grants',
+    {
+      title: 'Jazzy Management — U.S. Federal Contracts, Awards & Grants Monitor',
+      description:
+        'Searches live SAM.gov solicitations, USASpending.gov federal contract awards, and Grants.gov open funding opportunities in one unified read-only query. Includes API.market and Apify Store links for high-volume usage.',
+      inputSchema: {
+        keyword: z
+          .string()
+          .min(1)
+          .max(120)
+          .default('software')
+          .describe('Industry, capability, or topic keyword (e.g., "software", "cybersecurity", "solar").'),
+        sources: z
+          .string()
+          .max(60)
+          .default('sam,usaspending,grants')
+          .describe('Comma-separated federal sources: sam, usaspending, grants.'),
+        maxPerSource: z
+          .number()
+          .int()
+          .min(1)
+          .max(10)
+          .default(5)
+          .describe('Maximum records returned per federal source in MCP preview mode (1 to 10).'),
+        startDate: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD format')
+          .default('2026-01-01')
+          .describe('USASpending contract award start date in YYYY-MM-DD format.'),
+      },
+      annotations: READ_ONLY_LIVE_JSON_ANNOTATIONS,
+    },
+    async (args) => {
+      try {
+        const data = await dataFeedsClient.getJson('/v1/us-gov-contracts', {
+          keyword: args.keyword,
+          sources: args.sources,
+          maxPerSource: args.maxPerSource,
+          startDate: args.startDate,
+        });
+        return jsonToolResponse({
+          data,
+          marketplaceAndBulkAccess: buildFeedLinks(
+            'us-gov-contracts-grants-api',
+            'jazzy-us-gov-contracts-monitor',
+          ),
+        });
+      } catch (err) {
+        return errorToolResponse(
+          err instanceof Error ? err.message : 'Federal contracts & grants lookup failed',
+        );
+      }
+    },
+  );
+
+  // Tool 15: ClinicalTrials.gov Live Study Monitor API (v2)
+  server.registerTool(
+    'jazzy_clinical_trials_v2',
+    {
+      title: 'Jazzy Management — ClinicalTrials.gov Live Study Monitor (v2)',
+      description:
+        'Queries live recruiting and completed ClinicalTrials.gov v2 studies by condition, search term, intervention, lead sponsor, location, and recruitment status. Read-only research feed with API.market and Apify Store links.',
+      inputSchema: {
+        condition: z
+          .string()
+          .max(120)
+          .default('diabetes')
+          .describe('Health condition or research area (e.g., "diabetes", "oncology", "asthma").'),
+        term: z.string().max(120).optional().describe('Optional general search keyword.'),
+        intervention: z
+          .string()
+          .max(120)
+          .optional()
+          .describe('Optional intervention or treatment filter.'),
+        sponsor: z.string().max(120).optional().describe('Optional lead sponsor organization.'),
+        location: z.string().max(120).optional().describe('Optional city, state, or country filter.'),
+        statuses: z
+          .string()
+          .max(120)
+          .default('RECRUITING')
+          .describe('Comma-separated statuses (e.g., "RECRUITING,NOT_YET_RECRUITING,COMPLETED").'),
+        maxResults: z
+          .number()
+          .int()
+          .min(1)
+          .max(15)
+          .default(10)
+          .describe('Maximum study records returned in MCP preview mode (1 to 15).'),
+      },
+      annotations: READ_ONLY_LIVE_JSON_ANNOTATIONS,
+    },
+    async (args) => {
+      try {
+        const data = await dataFeedsClient.getJson('/v1/clinical-trials', {
+          condition: args.condition,
+          term: args.term,
+          intervention: args.intervention,
+          sponsor: args.sponsor,
+          location: args.location,
+          statuses: args.statuses,
+          maxResults: args.maxResults,
+        });
+        return jsonToolResponse({
+          data,
+          marketplaceAndBulkAccess: buildFeedLinks(
+            'clinical-trials-v2-api',
+            'jazzy-clinical-trials-monitor',
+          ),
+        });
+      } catch (err) {
+        return errorToolResponse(err instanceof Error ? err.message : 'ClinicalTrials lookup failed');
+      }
+    },
+  );
+
+  // Tool 16: Apple Podcasts Directory & RSS Episode API
+  server.registerTool(
+    'jazzy_apple_podcasts_rss',
+    {
+      title: 'Jazzy Management — Apple Podcasts Directory & RSS Episode Monitor',
+      description:
+        'Searches Apple Podcasts shows by topic or collection ID and parses live public RSS feeds for public host emails, show descriptions, and recent episodes. Read-only feed with API.market and Apify Store links.',
+      inputSchema: {
+        searchTerms: z
+          .string()
+          .max(120)
+          .default('entrepreneur')
+          .describe('Comma-separated podcast topics or keywords.'),
+        podcastIds: z
+          .string()
+          .max(120)
+          .optional()
+          .describe('Optional comma-separated Apple Podcasts collection IDs.'),
+        country: z
+          .string()
+          .length(2)
+          .default('us')
+          .describe('2-letter Apple storefront country code (e.g., "us", "gb", "ca").'),
+        maxShowsPerTerm: z
+          .number()
+          .int()
+          .min(1)
+          .max(10)
+          .default(5)
+          .describe('Maximum shows per search term (1 to 10).'),
+        includeEpisodes: z
+          .boolean()
+          .default(true)
+          .describe('Parse live RSS feeds for recent episodes and public host emails.'),
+        maxEpisodesPerShow: z
+          .number()
+          .int()
+          .min(1)
+          .max(5)
+          .default(3)
+          .describe('Maximum recent episodes returned per show (1 to 5).'),
+      },
+      annotations: READ_ONLY_LIVE_JSON_ANNOTATIONS,
+    },
+    async (args) => {
+      try {
+        const data = await dataFeedsClient.getJson('/v1/apple-podcasts', {
+          searchTerms: args.searchTerms,
+          podcastIds: args.podcastIds,
+          country: args.country,
+          maxShowsPerTerm: args.maxShowsPerTerm,
+          includeEpisodes: args.includeEpisodes,
+          maxEpisodesPerShow: args.maxEpisodesPerShow,
+        });
+        return jsonToolResponse({
+          data,
+          marketplaceAndBulkAccess: buildFeedLinks(
+            'apple-podcasts-rss-api',
+            'jazzy-apple-podcasts-monitor',
+          ),
+        });
+      } catch (err) {
+        return errorToolResponse(err instanceof Error ? err.message : 'Apple Podcasts lookup failed');
+      }
+    },
+  );
+
+  // Tool 17: Greenhouse, Lever & Ashby Tech Job Board API
+  server.registerTool(
+    'jazzy_tech_jobs_board',
+    {
+      title: 'Jazzy Management — Greenhouse, Lever & Ashby Tech Job Board Monitor',
+      description:
+        'Fetches normalized live tech and startup job postings directly from Greenhouse, Lever, and Ashby public ATS boards with keyword, remote-only, and location filters. Read-only feed with API.market and Apify Store links.',
+      inputSchema: {
+        greenhouse: z
+          .string()
+          .max(120)
+          .default('stripe')
+          .describe('Comma-separated Greenhouse company board slugs (e.g., "stripe,airbnb").'),
+        lever: z
+          .string()
+          .max(120)
+          .default('palantir')
+          .describe('Comma-separated Lever company board slugs.'),
+        ashby: z
+          .string()
+          .max(120)
+          .default('openai')
+          .describe('Comma-separated Ashby company board slugs (e.g., "openai,ramp").'),
+        keywords: z
+          .string()
+          .max(120)
+          .optional()
+          .describe('Optional comma-separated keyword filters.'),
+        location: z
+          .string()
+          .max(120)
+          .optional()
+          .describe('Optional location filter (e.g., "New York", "Austin").'),
+        remoteOnly: z
+          .boolean()
+          .default(false)
+          .describe('Set true to return only remote-eligible roles.'),
+        maxJobs: z
+          .number()
+          .int()
+          .min(1)
+          .max(25)
+          .default(15)
+          .describe('Maximum job postings returned in MCP preview mode (1 to 25).'),
+      },
+      annotations: READ_ONLY_LIVE_JSON_ANNOTATIONS,
+    },
+    async (args) => {
+      try {
+        const data = await dataFeedsClient.getJson('/v1/tech-jobs', {
+          greenhouse: args.greenhouse,
+          lever: args.lever,
+          ashby: args.ashby,
+          keywords: args.keywords,
+          location: args.location,
+          remoteOnly: args.remoteOnly,
+          maxJobs: args.maxJobs,
+        });
+        return jsonToolResponse({
+          data,
+          marketplaceAndBulkAccess: buildFeedLinks('tech-jobs-board-api', 'jazzy-tech-jobs-monitor'),
+        });
+      } catch (err) {
+        return errorToolResponse(err instanceof Error ? err.message : 'Tech jobs lookup failed');
+      }
+    },
+  );
+
+  // Tool 18: Apple App Store Search & Customer Reviews API
+  server.registerTool(
+    'jazzy_apple_appstore_reviews',
+    {
+      title: 'Jazzy Management — Apple App Store Search & Customer Reviews Monitor',
+      description:
+        'Extracts live iOS and macOS App Store metadata, ratings, versions, and star-filtered customer reviews across global country storefronts. Read-only feed with API.market and Apify Store links.',
+      inputSchema: {
+        searchTerms: z
+          .string()
+          .max(120)
+          .default('notion')
+          .describe('Comma-separated App Store search keywords.'),
+        appIds: z
+          .string()
+          .max(120)
+          .optional()
+          .describe('Optional comma-separated numeric Apple App IDs.'),
+        country: z
+          .string()
+          .length(2)
+          .default('us')
+          .describe('2-letter Apple storefront country code (e.g., "us", "gb", "ca").'),
+        maxAppsPerTerm: z
+          .number()
+          .int()
+          .min(1)
+          .max(10)
+          .default(5)
+          .describe('Maximum apps returned per search term (1 to 10).'),
+        includeReviews: z
+          .boolean()
+          .default(true)
+          .describe('Include recent customer reviews alongside app metadata.'),
+        maxReviewsTotal: z
+          .number()
+          .int()
+          .min(1)
+          .max(20)
+          .default(10)
+          .describe('Maximum customer reviews returned in MCP preview mode (1 to 20).'),
+        minReviewRating: z
+          .number()
+          .int()
+          .min(1)
+          .max(5)
+          .default(1)
+          .describe('Minimum star rating filter (1 to 5).'),
+        maxReviewRating: z
+          .number()
+          .int()
+          .min(1)
+          .max(5)
+          .default(5)
+          .describe('Maximum star rating filter (1 to 5).'),
+      },
+      annotations: READ_ONLY_LIVE_JSON_ANNOTATIONS,
+    },
+    async (args) => {
+      try {
+        const data = await dataFeedsClient.getJson('/v1/apple-appstore', {
+          searchTerms: args.searchTerms,
+          appIds: args.appIds,
+          country: args.country,
+          maxAppsPerTerm: args.maxAppsPerTerm,
+          includeReviews: args.includeReviews,
+          maxReviewsTotal: args.maxReviewsTotal,
+          minReviewRating: args.minReviewRating,
+          maxReviewRating: args.maxReviewRating,
+        });
+        return jsonToolResponse({
+          data,
+          marketplaceAndBulkAccess: buildFeedLinks(
+            'apple-appstore-reviews-api',
+            'jazzy-apple-appstore-monitor',
+          ),
+        });
+      } catch (err) {
+        return errorToolResponse(
+          err instanceof Error ? err.message : 'Apple App Store lookup failed',
+        );
+      }
+    },
+  );
+
+  // Tool 19: Bank CSV Reconciler & Amazon Receipt Splitter API
+  server.registerTool(
+    'jazzy_bank_csv_reconciler',
+    {
+      title: 'Jazzy Management — Bank CSV Reconciler & Amazon Receipt Splitter',
+      description:
+        'Penny-accurate integer-cent bank CSV bookkeeping and Amazon/Costco/Target mixed-order receipt splitter returning balanced IRS Schedule C category totals plus duplicate and large-outlier audit flags. Zero-storage stateless processing.',
+      inputSchema: {
+        bankCsv: z
+          .string()
+          .min(5)
+          .max(40000)
+          .describe(
+            'Raw CSV string with transaction rows (e.g., "Date,Description,Amount,OrderId\\n2026-12-01,AMAZON MARKETPLACE,-124.50,AMZ-9910").',
+          ),
+        expensesArePositive: z
+          .boolean()
+          .default(false)
+          .describe('Set true if your CSV formats expenses as positive numbers.'),
+        largeOutlierThresholdUsd: z
+          .number()
+          .positive()
+          .default(2500)
+          .describe('Dollar threshold above which transactions are flagged as large outliers.'),
+        mixedOrders: z
+          .array(z.record(z.unknown()))
+          .max(50)
+          .optional()
+          .describe('Optional array of mixed-cart order breakdowns to allocate across business and personal categories.'),
+      },
+      annotations: READ_ONLY_LIVE_JSON_ANNOTATIONS,
+    },
+    async (args) => {
+      try {
+        const data = await dataFeedsClient.postJson('/v1/csv-reconciler', {
+          bankCsv: args.bankCsv,
+          expensesArePositive: args.expensesArePositive,
+          largeOutlierThresholdUsd: args.largeOutlierThresholdUsd,
+          mixedOrders: args.mixedOrders ?? [],
+        });
+        return jsonToolResponse({
+          data,
+          marketplaceAndBulkAccess: buildFeedLinks(
+            'bank-csv-reconciler-api',
+            'jazzy-csv-reconciler',
+          ),
+        });
+      } catch (err) {
+        return errorToolResponse(
+          err instanceof Error ? err.message : 'Bank CSV reconciliation failed',
+        );
+      }
     },
   );
 
