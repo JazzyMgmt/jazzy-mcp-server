@@ -1,6 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createHttpMcpApp } from '../src/http/app.js';
+import { DataFeedsClient } from '../src/feeds/dataFeedsClient.js';
 import { RemedyVaultClient } from '../src/purrtrack/remedyVaultClient.js';
 
 const MOCK_VAULT_RESPONSE = {
@@ -20,7 +21,7 @@ const MOCK_VAULT_RESPONSE = {
   pagination: { nextPage: false },
 };
 
-describe('End-to-End Stateless Streamable HTTP MCP Server (All 12 Tools)', () => {
+describe('End-to-End Stateless Streamable HTTP MCP Server (All 19 Tools)', () => {
   const mockFetch = vi.fn(async () => {
     return new Response(JSON.stringify(MOCK_VAULT_RESPONSE), {
       status: 200,
@@ -28,11 +29,27 @@ describe('End-to-End Stateless Streamable HTTP MCP Server (All 12 Tools)', () =>
     });
   }) as unknown as typeof fetch;
 
+  const mockFeedFetch = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    return new Response(
+      JSON.stringify({ ok: true, upstreamUrl: url, sampleCount: 1, items: [{ id: 'sample-1' }] }),
+      {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      },
+    );
+  }) as unknown as typeof fetch;
+
   const vaultClient = new RemedyVaultClient({ ttlMs: 60_000, fetchImpl: mockFetch });
+  const feedsClient = new DataFeedsClient({
+    baseUrl: 'https://jazzymgmt-feeds.cloud.run',
+    fetchImpl: mockFeedFetch,
+  });
   const server = createHttpMcpApp({
     rateLimitMax: 50,
     rateLimitWindowMs: 60_000,
     remedyVaultClient: vaultClient,
+    dataFeedsClient: feedsClient,
   });
 
   let baseUrl = '';
@@ -65,16 +82,19 @@ describe('End-to-End Stateless Streamable HTTP MCP Server (All 12 Tools)', () =>
   it('serves /healthz, discovery card, and rejects non-POST on /mcp with 405', async () => {
     const health = await fetch(`${baseUrl}/healthz`).then((r) => r.json() as Promise<any>);
     expect(health.status).toBe('ok');
-    expect(health.version).toBe('1.1.0');
-    expect(health.toolCount).toBe(12);
+    expect(health.version).toBe('1.2.0');
+    expect(health.toolCount).toBe(19);
     expect(health.mode).toBe('stateless-read-only');
 
     const card = await fetch(`${baseUrl}/.well-known/mcp/server-card.json`).then(
       (r) => r.json() as Promise<any>,
     );
     expect(card.name).toBe('io.github.JazzyMgmt/jazzy-mcp-server');
-    expect(card.version).toBe('1.1.0');
-    expect(card.brands.jazzyManagement.tools).toHaveLength(9);
+    expect(card.version).toBe('1.2.0');
+    expect(card.brands.jazzyManagement.tools).toHaveLength(16);
+    expect(card.brands.jazzyManagement.apiMarketStoreUrl).toBe('https://api.market/store/jazzymgmt');
+    expect(card.brands.jazzyManagement.apifyStoreUrl).toBe('https://apify.com/jazzymgmt');
+    expect(card.brands.jazzyManagement.postmanNetworkUrl).toBe('https://www.postman.com/jazzymgmtllc');
     expect(card.brands.jazzyManagement.jazzyBooksUrl).toBe('https://books.jazzymgmt.com');
     expect(card.brands.jazzyManagement.jazzyBooksAmazonSplitterUrl).toBe(
       'https://books.jazzymgmt.com/amazon-splitter',
@@ -121,18 +141,18 @@ describe('End-to-End Stateless Streamable HTTP MCP Server (All 12 Tools)', () =>
     expect(svgHead.headers.get('content-type')).toContain('image/svg+xml');
   });
 
-  it('completes MCP initialize and lists all 12 read-only tools', async () => {
+  it('completes MCP initialize and lists all 19 read-only tools', async () => {
     const init = await mcpRpc('initialize', {
       protocolVersion: '2025-03-26',
       capabilities: {},
-      clientInfo: { name: 'vitest-client', version: '1.1.0' },
+      clientInfo: { name: 'vitest-client', version: '1.2.0' },
     });
     expect(init.result.serverInfo.name).toBe('io.github.JazzyMgmt/jazzy-mcp-server');
-    expect(init.result.serverInfo.version).toBe('1.1.0');
+    expect(init.result.serverInfo.version).toBe('1.2.0');
 
     const listed = await mcpRpc('tools/list', {}, 2);
     const tools: any[] = listed.result.tools;
-    expect(tools).toHaveLength(12);
+    expect(tools).toHaveLength(19);
 
     for (const tool of tools) {
       expect(tool.annotations?.readOnlyHint).toBe(true);
@@ -140,7 +160,7 @@ describe('End-to-End Stateless Streamable HTTP MCP Server (All 12 Tools)', () =>
     }
   });
 
-  it('executes all 12 MCP tools cleanly over Streamable HTTP', async () => {
+  it('executes all 19 MCP tools cleanly over Streamable HTTP', async () => {
     const calls: Array<{ name: string; arguments: Record<string, unknown>; assert: (data: any) => void }> = [
       {
         name: 'jazzy_billable_hour_leakage',
@@ -304,6 +324,87 @@ describe('End-to-End Stateless Streamable HTTP MCP Server (All 12 Tools)', () =>
           expect(d.personal1040SideLists.medicalDeductionAnalysis.deductibleMedicalAboveFloor).toBe(1500); // 9000 - 7500
           expect(d.personal1040SideLists.charity2026Analysis.activeEstimatedCharityDeduction).toBe(2000);
           expect(d.actionLinks.resources.url).toBe('https://books.jazzymgmt.com/resources');
+        },
+      },
+      {
+        name: 'jazzy_sec_edgar_filings',
+        arguments: { tickers: 'AAPL,MSFT', formTypes: '10-K,4', maxResults: 5 },
+        assert: (d) => {
+          expect(d.data.ok).toBe(true);
+          expect(d.data.upstreamUrl).toContain('/v1/sec-filings');
+          expect(d.marketplaceAndBulkAccess.apiMarketUrl).toBe(
+            'https://api.market/store/jazzymgmt/sec-edgar-filings-api',
+          );
+        },
+      },
+      {
+        name: 'jazzy_us_gov_contracts_grants',
+        arguments: { keyword: 'software', sources: 'sam,grants', maxPerSource: 3 },
+        assert: (d) => {
+          expect(d.data.ok).toBe(true);
+          expect(d.data.upstreamUrl).toContain('/v1/us-gov-contracts');
+          expect(d.marketplaceAndBulkAccess.apiMarketUrl).toBe(
+            'https://api.market/store/jazzymgmt/us-gov-contracts-grants-api',
+          );
+        },
+      },
+      {
+        name: 'jazzy_clinical_trials_v2',
+        arguments: { condition: 'diabetes', statuses: 'RECRUITING', maxResults: 5 },
+        assert: (d) => {
+          expect(d.data.ok).toBe(true);
+          expect(d.data.upstreamUrl).toContain('/v1/clinical-trials');
+          expect(d.marketplaceAndBulkAccess.apiMarketUrl).toBe(
+            'https://api.market/store/jazzymgmt/clinical-trials-v2-api',
+          );
+        },
+      },
+      {
+        name: 'jazzy_apple_podcasts_rss',
+        arguments: { searchTerms: 'entrepreneur', country: 'us', maxShowsPerTerm: 3 },
+        assert: (d) => {
+          expect(d.data.ok).toBe(true);
+          expect(d.data.upstreamUrl).toContain('/v1/apple-podcasts');
+          expect(d.marketplaceAndBulkAccess.apiMarketUrl).toBe(
+            'https://api.market/store/jazzymgmt/apple-podcasts-rss-api',
+          );
+        },
+      },
+      {
+        name: 'jazzy_tech_jobs_board',
+        arguments: { greenhouse: 'stripe', lever: 'palantir', ashby: 'openai', maxJobs: 5 },
+        assert: (d) => {
+          expect(d.data.ok).toBe(true);
+          expect(d.data.upstreamUrl).toContain('/v1/tech-jobs');
+          expect(d.marketplaceAndBulkAccess.apiMarketUrl).toBe(
+            'https://api.market/store/jazzymgmt/tech-jobs-board-api',
+          );
+        },
+      },
+      {
+        name: 'jazzy_apple_appstore_reviews',
+        arguments: { searchTerms: 'notion', country: 'us', minReviewRating: 1, maxReviewRating: 5 },
+        assert: (d) => {
+          expect(d.data.ok).toBe(true);
+          expect(d.data.upstreamUrl).toContain('/v1/apple-appstore');
+          expect(d.marketplaceAndBulkAccess.apiMarketUrl).toBe(
+            'https://api.market/store/jazzymgmt/apple-appstore-reviews-api',
+          );
+        },
+      },
+      {
+        name: 'jazzy_bank_csv_reconciler',
+        arguments: {
+          bankCsv: 'Date,Description,Amount,OrderId\n2026-12-01,AMAZON MARKETPLACE,-124.50,AMZ-9910\n',
+          expensesArePositive: false,
+          largeOutlierThresholdUsd: 2500,
+        },
+        assert: (d) => {
+          expect(d.data.ok).toBe(true);
+          expect(d.data.upstreamUrl).toContain('/v1/csv-reconciler');
+          expect(d.marketplaceAndBulkAccess.apiMarketUrl).toBe(
+            'https://api.market/store/jazzymgmt/bank-csv-reconciler-api',
+          );
         },
       },
     ];
