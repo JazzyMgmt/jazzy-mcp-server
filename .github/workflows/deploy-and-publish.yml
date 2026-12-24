@@ -166,11 +166,11 @@ jobs:
           echo "Live Cloud Run URL: ${SERVICE_URL}"
           echo "Live MCP Streamable HTTP Endpoint: ${MCP_URL}"
 
-      - name: "Live Smoke Test (/healthz + /icon.png + /icon.svg + MCP tools/list)"
+      - name: "Live Smoke Test (server-card + /icon.png + /icon.svg + MCP tools/list)"
         env:
           SERVICE_URL: ${{ steps.deploy.outputs.service_url }}
         run: |
-          curl -fsSL "${SERVICE_URL}/healthz" | jq .
+          curl -fsSL "${SERVICE_URL}/.well-known/mcp/server-card.json" | jq '{name, version, jazzyTools: (.brands.jazzyManagement.tools | length), purrTrackTools: (.brands.purrTrack.tools | length)}'
           curl -fsSI "${SERVICE_URL}/icon.png" | grep -iq "content-type: image/png"
           curl -fsSI "${SERVICE_URL}/icon.svg" | grep -iq "content-type: image/svg+xml"
           TOOLS_COUNT=$(curl -fsSL -X POST "${SERVICE_URL}/mcp" \
