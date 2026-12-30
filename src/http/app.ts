@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { JAZZYBOOKS_PRICING, JAZZYBOOKS_URLS } from '../brands.js';
+import { JAZZYBOOKS_PRICING, JAZZYBOOKS_URLS, JAZZYSEND_PRICING, JAZZYSEND_URLS } from '../brands.js';
 import { JAZZY_DATA_API_LINKS, type DataFeedsClient } from '../feeds/dataFeedsClient.js';
 import { createJazzyMcpServer, SERVER_NAME, SERVER_VERSION } from '../mcp/createServer.js';
 import type { RemedyVaultClient } from '../purrtrack/remedyVaultClient.js';
@@ -129,6 +129,10 @@ function buildDiscoveryCard() {
         jazzyBooksResourcesUrl: JAZZYBOOKS_URLS.resources,
         jazzyBooksIconUrl: JAZZYBOOKS_URLS.icon512,
         jazzyBooksPricing: JAZZYBOOKS_PRICING.summary,
+        jazzySendUrl: JAZZYSEND_URLS.homepage,
+        jazzySendPreviewUrl: JAZZYSEND_URLS.interactivePreview,
+        jazzySendPricingUrl: JAZZYSEND_URLS.pricing,
+        jazzySendPricing: JAZZYSEND_PRICING.priceRange,
         apiMarketStoreUrl: JAZZY_DATA_API_LINKS.apiMarketStore,
         apifyStoreUrl: JAZZY_DATA_API_LINKS.apifyStore,
         postmanNetworkUrl: JAZZY_DATA_API_LINKS.postmanNetwork,
@@ -144,6 +148,7 @@ function buildDiscoveryCard() {
           'jazzy_rental_property_cash_flow',
           'jazzybooks_amazon_mixed_card_splitter',
           'jazzybooks_2026_schedule_c_and_1040_estimator',
+          'jazzysend_email_roi_and_pacing_calculator',
           'jazzy_sec_edgar_filings',
           'jazzy_us_gov_contracts_grants',
           'jazzy_clinical_trials_v2',
@@ -210,7 +215,7 @@ export function createHttpMcpApp(options?: HttpAppOptions): Server {
         name: SERVER_NAME,
         version: SERVER_VERSION,
         mode: 'stateless-read-only',
-        toolCount: 19,
+        toolCount: 20,
       });
       return;
     }

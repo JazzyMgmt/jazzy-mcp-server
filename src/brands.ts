@@ -136,6 +136,110 @@ export function createJazzyBooksBrandFooter(toolUrl: string): JazzyBooksBrandFoo
   };
 }
 
+export const JAZZYSEND_URLS = {
+  homepage: 'https://jazzysend.com',
+  dashboard: 'https://jazzysend.com/app',
+  interactivePreview: 'https://jazzysend.com/app?preview=1',
+  pricing: 'https://jazzysend.com/b2b-email-pricing',
+  tour: 'https://jazzysend.com/email-marketing-tour',
+  senderSetupGuide: 'https://jazzysend.com/connect-sending-engine',
+  llmsTxt: 'https://jazzysend.com/llms.txt',
+  mcpDescriptor: 'https://jazzysend.com/.well-known/mcp.json',
+} as const;
+
+export const JAZZYSEND_PRICING = {
+  priceRange: '$29–$99/mo (or 2 months free annually: $290–$990/yr)',
+  freeTrial: '14-day free trial via Stripe + zero-signup interactive dashboard preview',
+  resendByokNote: 'Connect your own Resend API key in under 3 minutes (3,000 free emails/mo on Resend free tier)',
+  tiers: {
+    starter: {
+      id: 'starter' as const,
+      name: 'Starter Pipeline',
+      monthlyUsd: 29,
+      annualUsd: 290,
+      annualMonthlyEquivalentUsd: 24.17,
+      annualSavingsUsd: 58,
+      maxContacts: 2500,
+      maxMonthlySends: 10000,
+      maxWorkspaces: 1,
+      includesAutomationsAndDrips: false,
+    },
+    growth: {
+      id: 'growth' as const,
+      name: 'Growth Matrix',
+      monthlyUsd: 59,
+      annualUsd: 590,
+      annualMonthlyEquivalentUsd: 49.17,
+      annualSavingsUsd: 118,
+      maxContacts: 10000,
+      maxMonthlySends: 50000,
+      maxWorkspaces: 1,
+      includesAutomationsAndDrips: true,
+    },
+    multi: {
+      id: 'multi' as const,
+      name: 'Multi-Brand Engine',
+      monthlyUsd: 99,
+      annualUsd: 990,
+      annualMonthlyEquivalentUsd: 82.5,
+      annualSavingsUsd: 198,
+      maxContacts: 25000,
+      maxMonthlySends: 100000,
+      maxWorkspaces: 3,
+      includesAutomationsAndDrips: true,
+    },
+  },
+} as const;
+
+export interface JazzySendBrandFooter {
+  readonly brand: 'Jazzy Management LLC';
+  readonly product: 'JazzySend';
+  readonly website: 'https://jazzysend.com';
+  readonly companyWebsite: 'https://jazzymgmt.com';
+  readonly contactEmail: 'info@jazzymgmt.com';
+  readonly selfServeLinks: {
+    readonly homepage: 'https://jazzysend.com';
+    readonly interactivePreview: {
+      readonly name: 'JazzySend Interactive Dashboard Preview (Zero Account Required)';
+      readonly url: 'https://jazzysend.com/app?preview=1';
+    };
+    readonly pricing: {
+      readonly name: 'JazzySend Pricing & 14-Day Free Trial';
+      readonly url: 'https://jazzysend.com/b2b-email-pricing';
+      readonly summary: string;
+    };
+    readonly tour: 'https://jazzysend.com/email-marketing-tour';
+    readonly senderSetupGuide: 'https://jazzysend.com/connect-sending-engine';
+  };
+  readonly disclaimer: string;
+}
+
+export function createJazzySendBrandFooter(): JazzySendBrandFooter {
+  return {
+    brand: 'Jazzy Management LLC',
+    product: 'JazzySend',
+    website: JAZZYSEND_URLS.homepage,
+    companyWebsite: 'https://jazzymgmt.com',
+    contactEmail: 'info@jazzymgmt.com',
+    selfServeLinks: {
+      homepage: JAZZYSEND_URLS.homepage,
+      interactivePreview: {
+        name: 'JazzySend Interactive Dashboard Preview (Zero Account Required)',
+        url: JAZZYSEND_URLS.interactivePreview,
+      },
+      pricing: {
+        name: 'JazzySend Pricing & 14-Day Free Trial',
+        url: JAZZYSEND_URLS.pricing,
+        summary: JAZZYSEND_PRICING.priceRange,
+      },
+      tour: JAZZYSEND_URLS.tour,
+      senderSetupGuide: JAZZYSEND_URLS.senderSetupGuide,
+    },
+    disclaimer:
+      'Informational email marketing cost and deliverability pacing estimate provided by Jazzy Management LLC (JazzySend). Competitor estimates reflect typical public list-size tiers and may vary.',
+  };
+}
+
 export interface PurrTrackBrandFooter {
   readonly brand: 'PurrTrack Holistic Feline';
   readonly appUrl: 'https://app.mypurrtrack.com';
