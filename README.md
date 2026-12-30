@@ -4,14 +4,15 @@ Stateless, read-only **Streamable HTTP** Model Context Protocol (MCP) server bui
 
 ## Strict Brand Separation
 
-### Brand A — Jazzy Management LLC & JazzyBooks
+### Brand A — Jazzy Management LLC, JazzySend & JazzyBooks
 - **Company Website**: https://jazzymgmt.com
+- **JazzySend Multi-Brand Email SaaS**: https://jazzysend.com ([Interactive Preview](https://jazzysend.com/app?preview=1) · [Pricing](https://jazzysend.com/b2b-email-pricing) — 14-day free trial; `$29–$99/mo` or 2 months free annually; up to 3 isolated workspaces & Resend BYOK)
 - **JazzyBooks App**: https://books.jazzymgmt.com (75-entry free trial; `$79/yr` Single-Profile | `$149/yr` Multi-Entity Annual Pass)
 - **Free Amazon & Mixed-Card Splitter**: https://books.jazzymgmt.com/amazon-splitter (Free zero-login 75-row browser tool)
 - **JazzyBooks 2026 Tax Resources**: https://books.jazzymgmt.com/resources
 - **JazzyBooks Icon**: https://books.jazzymgmt.com/logo-mark-512.png
 - **Contact**: `info@jazzymgmt.com`
-- **Model**: Self-serve calculators & JazzyBooks self-serve passes (`$79/yr` Single-Profile | `$149/yr` Multi-Entity; `$79–$149`). Zero Plaid/bank passwords, zero calls, zero consultations, zero DFY retainers.
+- **Model**: Self-serve calculators, JazzySend multi-brand email SaaS, & JazzyBooks self-serve passes (`$79/yr` Single-Profile | `$149/yr` Multi-Entity; `$79–$149`). Zero Plaid/bank passwords, zero calls, zero consultations, zero DFY retainers.
 
 | # | Tool Name | Live Source Formula / Capability |
 |---|---|---|
@@ -31,6 +32,7 @@ Stateless, read-only **Streamable HTTP** Model Context Protocol (MCP) server bui
 | 17 | `jazzy_tech_jobs_board` | Normalized live tech & startup job postings across Greenhouse, Lever & Ashby ATS boards ([API.market](https://api.market/store/jazzymgmt/tech-jobs-board-api) · [Apify](https://apify.com/jazzymgmt/jazzy-tech-jobs-monitor)) |
 | 18 | `jazzy_apple_appstore_reviews` | Apple App Store search, metadata, ratings & star-filtered customer reviews ([API.market](https://api.market/store/jazzymgmt/apple-appstore-reviews-api) · [Apify](https://apify.com/jazzymgmt/jazzy-apple-appstore-monitor)) |
 | 19 | `jazzy_bank_csv_reconciler` | Penny-accurate bank CSV & Amazon/Costco/Target mixed-order receipt reconciler returning IRS Schedule C totals & audit flags ([API.market](https://api.market/store/jazzymgmt/bank-csv-reconciler-api) · [Apify](https://apify.com/jazzymgmt/jazzy-csv-reconciler)) |
+| 20 | `jazzysend_email_roi_and_pacing_calculator` | Multi-brand email marketing cost-savings comparison (vs. Mailchimp, Constant Contact, ConvertKit, ActiveCampaign, Klaviyo), JazzySend tier & Resend BYOK estimator, and 24h 15m auto-batch daily send pacing schedule ([JazzySend](https://jazzysend.com) · [Preview](https://jazzysend.com/app?preview=1)) |
 
 - **Live API Marketplaces**: [API.market Store](https://api.market/store/jazzymgmt) · [Apify Store](https://apify.com/jazzymgmt) · [Postman Public API Network](https://www.postman.com/jazzymgmtllc) · [Software Portfolio](https://jazzymgmt.com/software-portfolio)
 

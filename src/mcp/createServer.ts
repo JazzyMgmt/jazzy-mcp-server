@@ -6,6 +6,7 @@ import { calculateBillableHourLeakage } from '../calculators/billableHourLeakage
 import { calculateBrrrr } from '../calculators/brrrr.js';
 import { calculateIntakeConversion } from '../calculators/intakeConversion.js';
 import { calculateIoltaReconciliation } from '../calculators/ioltaReconciliation.js';
+import { calculateJazzySendRoiAndPacing } from '../calculators/jazzySendRoiAndPacing.js';
 import { calculateJudgmentInterest } from '../calculators/judgmentInterest.js';
 import { calculateMaxAllowableOffer } from '../calculators/maxAllowableOffer.js';
 import { calculateRentalCashFlow } from '../calculators/rentalCashFlow.js';
@@ -17,7 +18,7 @@ import { defaultRemedyVaultClient, type RemedyVaultClient } from '../purrtrack/r
 import { lookupRemedyVault } from '../purrtrack/remedyVaultLookup.js';
 
 export const SERVER_NAME = 'io.github.JazzyMgmt/jazzy-mcp-server';
-export const SERVER_VERSION = '1.2.0';
+export const SERVER_VERSION = '1.3.0';
 
 const READ_ONLY_LOCAL_ANNOTATIONS = {
   readOnlyHint: true,
@@ -1337,6 +1338,69 @@ export function createJazzyMcpServer(options?: CreateServerOptions): McpServer {
           err instanceof Error ? err.message : 'Bank CSV reconciliation failed',
         );
       }
+    },
+  );
+
+  // Tool 20: JazzySend Email Marketing Cost Savings, Plan & Daily Send Pacing Calculator
+  server.registerTool(
+    'jazzysend_email_roi_and_pacing_calculator',
+    {
+      title: 'JazzySend — Email Marketing Cost Savings, Plan & Daily Send Pacing Calculator',
+      description:
+        'Calculates exact annual savings vs. Mailchimp, Constant Contact, ConvertKit, ActiveCampaign, or Klaviyo, recommends the right JazzySend self-serve tier (1 to 3 isolated brand workspaces, Resend BYOK delivery), and builds an automatic daily send pacing schedule (e.g., 90 emails/day spaced 24h 15m apart). Includes direct links to https://jazzysend.com and the zero-signup dashboard preview.',
+      inputSchema: {
+        contacts: z
+          .number()
+          .int()
+          .positive()
+          .max(100000)
+          .describe('Total active email contacts across your workspace(s) (e.g., 2500).'),
+        monthlyEmails: z
+          .number()
+          .int()
+          .positive()
+          .max(500000)
+          .optional()
+          .describe('Estimated total emails sent per month (defaults to contacts * 4).'),
+        brands: z
+          .number()
+          .int()
+          .min(1)
+          .max(3)
+          .default(1)
+          .describe('Number of separate LLCs or brands needing isolated workspaces (1 to 3).'),
+        needsAutomationsAndDrips: z
+          .boolean()
+          .default(true)
+          .describe('Set true if you need tag-triggered welcome emails and multi-step drip sequences.'),
+        dailySendLimit: z
+          .number()
+          .int()
+          .positive()
+          .max(50000)
+          .default(90)
+          .describe('Optional daily send cap for domain warm-up or Resend free-tier pacing (default 90/day).'),
+        currentProvider: z
+          .enum([
+            'mailchimp',
+            'constant_contact',
+            'convertkit',
+            'activecampaign',
+            'klaviyo',
+            'generic_legacy',
+          ])
+          .default('mailchimp')
+          .describe('Legacy email marketing provider to compare annual costs against.'),
+        billingCycle: z
+          .enum(['annual', 'monthly'])
+          .default('annual')
+          .describe('Preferred JazzySend billing cycle (annual saves 2 months free).'),
+      },
+      annotations: READ_ONLY_LOCAL_ANNOTATIONS,
+    },
+    async (args) => {
+      const result = calculateJazzySendRoiAndPacing(args);
+      return jsonToolResponse(result);
     },
   );
 

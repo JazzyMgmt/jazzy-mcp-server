@@ -21,7 +21,7 @@ const MOCK_VAULT_RESPONSE = {
   pagination: { nextPage: false },
 };
 
-describe('End-to-End Stateless Streamable HTTP MCP Server (All 19 Tools)', () => {
+describe('End-to-End Stateless Streamable HTTP MCP Server (All 20 Tools)', () => {
   const mockFetch = vi.fn(async () => {
     return new Response(JSON.stringify(MOCK_VAULT_RESPONSE), {
       status: 200,
@@ -82,16 +82,19 @@ describe('End-to-End Stateless Streamable HTTP MCP Server (All 19 Tools)', () =>
   it('serves /healthz, discovery card, and rejects non-POST on /mcp with 405', async () => {
     const health = await fetch(`${baseUrl}/healthz`).then((r) => r.json() as Promise<any>);
     expect(health.status).toBe('ok');
-    expect(health.version).toBe('1.2.0');
-    expect(health.toolCount).toBe(19);
+    expect(health.version).toBe('1.3.0');
+    expect(health.toolCount).toBe(20);
     expect(health.mode).toBe('stateless-read-only');
 
     const card = await fetch(`${baseUrl}/.well-known/mcp/server-card.json`).then(
       (r) => r.json() as Promise<any>,
     );
     expect(card.name).toBe('io.github.JazzyMgmt/jazzy-mcp-server');
-    expect(card.version).toBe('1.2.0');
-    expect(card.brands.jazzyManagement.tools).toHaveLength(16);
+    expect(card.version).toBe('1.3.0');
+    expect(card.brands.jazzyManagement.tools).toHaveLength(17);
+    expect(card.brands.jazzyManagement.jazzySendUrl).toBe('https://jazzysend.com');
+    expect(card.brands.jazzyManagement.jazzySendPreviewUrl).toBe('https://jazzysend.com/app?preview=1');
+    expect(card.brands.jazzyManagement.jazzySendPricingUrl).toBe('https://jazzysend.com/b2b-email-pricing');
     expect(card.brands.jazzyManagement.apiMarketStoreUrl).toBe('https://api.market/store/jazzymgmt');
     expect(card.brands.jazzyManagement.apifyStoreUrl).toBe('https://apify.com/jazzymgmt');
     expect(card.brands.jazzyManagement.postmanNetworkUrl).toBe('https://www.postman.com/jazzymgmtllc');
@@ -141,18 +144,18 @@ describe('End-to-End Stateless Streamable HTTP MCP Server (All 19 Tools)', () =>
     expect(svgHead.headers.get('content-type')).toContain('image/svg+xml');
   });
 
-  it('completes MCP initialize and lists all 19 read-only tools', async () => {
+  it('completes MCP initialize and lists all 20 read-only tools', async () => {
     const init = await mcpRpc('initialize', {
       protocolVersion: '2025-03-26',
       capabilities: {},
-      clientInfo: { name: 'vitest-client', version: '1.2.0' },
+      clientInfo: { name: 'vitest-client', version: '1.3.0' },
     });
     expect(init.result.serverInfo.name).toBe('io.github.JazzyMgmt/jazzy-mcp-server');
-    expect(init.result.serverInfo.version).toBe('1.2.0');
+    expect(init.result.serverInfo.version).toBe('1.3.0');
 
     const listed = await mcpRpc('tools/list', {}, 2);
     const tools: any[] = listed.result.tools;
-    expect(tools).toHaveLength(19);
+    expect(tools).toHaveLength(20);
 
     for (const tool of tools) {
       expect(tool.annotations?.readOnlyHint).toBe(true);
@@ -160,7 +163,7 @@ describe('End-to-End Stateless Streamable HTTP MCP Server (All 19 Tools)', () =>
     }
   });
 
-  it('executes all 19 MCP tools cleanly over Streamable HTTP', async () => {
+  it('executes all 20 MCP tools cleanly over Streamable HTTP', async () => {
     const calls: Array<{ name: string; arguments: Record<string, unknown>; assert: (data: any) => void }> = [
       {
         name: 'jazzy_billable_hour_leakage',
@@ -405,6 +408,23 @@ describe('End-to-End Stateless Streamable HTTP MCP Server (All 19 Tools)', () =>
           expect(d.marketplaceAndBulkAccess.apiMarketUrl).toBe(
             'https://api.market/store/jazzymgmt/bank-csv-reconciler-api',
           );
+        },
+      },
+      {
+        name: 'jazzysend_email_roi_and_pacing_calculator',
+        arguments: {
+          contacts: 180,
+          brands: 3,
+          needsAutomationsAndDrips: true,
+          dailySendLimit: 90,
+          currentProvider: 'mailchimp',
+          billingCycle: 'annual',
+        },
+        assert: (d) => {
+          expect(d.recommendedPlan.id).toBe('multi');
+          expect(d.dailySendPacingPlan.totalBatches).toBe(2);
+          expect(d.dailySendPacingPlan.firstBatchSize).toBe(90);
+          expect(d.brand.website).toBe('https://jazzysend.com');
         },
       },
     ];
